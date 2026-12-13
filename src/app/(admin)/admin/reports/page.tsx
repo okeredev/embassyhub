@@ -17,14 +17,24 @@ import {
 
 export const dynamic = "force-dynamic";
 
+function defaultReportDates() {
+  const today = new Date();
+  const thirtyDaysAgo = new Date(today.getTime() - 30 * 86400000);
+  return {
+    from: thirtyDaysAgo.toISOString().slice(0, 10),
+    to: today.toISOString().slice(0, 10),
+  };
+}
+
 export default async function AdminReportsPage({
   searchParams,
 }: {
   searchParams: Promise<{ from?: string; to?: string }>;
 }) {
   const params = await searchParams;
-  const from = params.from || new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
-  const to = params.to || new Date().toISOString().slice(0, 10);
+  const defaults = defaultReportDates();
+  const from = params.from || defaults.from;
+  const to = params.to || defaults.to;
 
   const admin = createAdminSupabaseClient();
 
