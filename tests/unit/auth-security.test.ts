@@ -5,8 +5,10 @@ import {
   hashAuthIdentifier,
   isHoneypotTriggered,
   normalizeEmail,
+  verifySameOrigin,
   verifyTurnstileToken,
 } from "@/lib/auth/security";
+import { getClientIp } from "@/lib/utils/ip";
 import {
   checkRateLimit,
   peekRateLimit,
@@ -58,7 +60,7 @@ describe("Password strength & common password checks", () => {
   });
 });
 
-describe("Auth rate-limit cooldown, honeypot & identifier hashing", () => {
+describe("Auth rate-limit cooldown, origin CSRF, IP extraction & Turnstile", () => {
   it("detects filled honeypot fields cleanly", () => {
     expect(isHoneypotTriggered(undefined)).toBe(false);
     expect(isHoneypotTriggered("")).toBe(false);
@@ -72,6 +74,43 @@ describe("Auth rate-limit cooldown, honeypot & identifier hashing", () => {
       hashAuthIdentifier(" user@example.com ")
     );
     expect(hashAuthIdentifier("User@Example.com")).toHaveLength(16);
+  });
+
+  it("validates same-origin browser requests and blocks cross-origin CSRF attempts", () => {
+    const validReq = new Request("http://localhost:3000/api/auth/login", {
+      method: "POST",
+      headers: {
+        host: "localhost:3000",
+        origin: "http://localhost:3000",
+      },
+    });
+    expect(verifySameOrigin(validReq).ok).toBe(true);
+
+    const evilReq = new Request("http://localhost:3000/api/auth/login", {
+      method: "POST",
+      headers: {
+        host: "localhost:3000",
+        origin: "https://evil-attacker.com",
+      },
+    });
+    expect(verifySameOrigin(evilReq).ok).toBe(false);
+  });
+
+  it("prioritizes trusted proxy IP headers and sanitizes malformed headers", () => {
+    const req = new Request("http://localhost:3000/api/auth/login", {
+      headers: {
+        "x-forwarded-for": "1.2.3.4",
+        "cf-connecting-ip": "102.89.32.14",
+      },
+    });
+    expect(getClientIp(req)).toBe("102.89.32.14");
+
+    const poisonedReq = new Request("http://localhost:3000/api/auth/login", {
+      headers: {
+        "x-forwarded-for": "not-an-ip-injection;drop",
+      },
+    });
+    expect(getClientIp(poisonedReq)).toBe("127.0.0.1");
   });
 
   it("enforces failed-login lockouts without blocking before threshold and resets cleanly", async () => {
@@ -101,14 +140,21 @@ describe("Auth rate-limit cooldown, honeypot & identifier hashing", () => {
     expect(afterReset.currentCount).toBe(0);
   });
 
-  it("degrades Turnstile verification gracefully when secret is unset and fails closed when set", async () => {
+  it("fails closed when Turnstile site key or secret key is mismatched", async () => {
     const prevSecret = process.env.TURNSTILE_SECRET_KEY;
+    const prevSite = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
     delete process.env.TURNSTILE_SECRET_KEY;
+    delete process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 
     const bypassed = await verifyTurnstileToken("", "127.0.0.1");
     expect(bypassed.ok).toBe(true);
     expect(bypassed.bypassed).toBe(true);
 
+    process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY = "0x4AAAAAAA";
+    const halfConfigured = await verifyTurnstileToken("token", "127.0.0.1");
+    expect(halfConfigured.ok).toBe(false);
+
+    delete process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
     process.env.TURNSTILE_SECRET_KEY = "1x0000000000000000000000000000000AA";
     const missingToken = await verifyTurnstileToken("", "127.0.0.1");
     expect(missingToken.ok).toBe(false);
@@ -117,6 +163,11 @@ describe("Auth rate-limit cooldown, honeypot & identifier hashing", () => {
       delete process.env.TURNSTILE_SECRET_KEY;
     } else {
       process.env.TURNSTILE_SECRET_KEY = prevSecret;
+    }
+    if (prevSite === undefined) {
+      delete process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+    } else {
+      process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY = prevSite;
     }
   });
 });

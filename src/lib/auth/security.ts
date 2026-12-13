@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import type { NextRequest } from "next/server";
 
 export const AUTH_LIMITS = {
   loginIpMax: 20,
@@ -35,24 +36,52 @@ export function hashAuthIdentifier(value: string): string {
 }
 
 /**
- * Sanitizes post-auth redirect targets to allow only local relative paths, blocking open redirects.
+ * Verifies same-origin browser requests to protect auth endpoints against cross-site POST CSRF.
  */
-export function sanitizeNextPath(
-  rawNext: string | null | undefined,
-  fallback = "/dashboard"
-): string {
-  if (!rawNext) return fallback;
-  const trimmed = rawNext.trim();
-  if (
-    !trimmed.startsWith("/") ||
-    trimmed.startsWith("//") ||
-    trimmed.startsWith("/\\") ||
-    trimmed.includes("\\") ||
-    /[\r\n\t\0]/.test(trimmed)
-  ) {
-    return fallback;
+export function verifySameOrigin(request: NextRequest | Request): {
+  ok: boolean;
+  error?: string;
+} {
+  const originHeader = request.headers.get("origin");
+  if (!originHeader) {
+    return { ok: true };
   }
-  return trimmed;
+
+  let originHost: string;
+  try {
+    originHost = new URL(originHeader).host.toLowerCase();
+  } catch {
+    return { ok: false, error: "Invalid request origin." };
+  }
+
+  const allowedHosts = new Set<string>();
+  const hostHeader = request.headers.get("host");
+  if (hostHeader) {
+    allowedHosts.add(hostHeader.toLowerCase());
+  }
+
+  const forwardedHost = request.headers.get("x-forwarded-host");
+  if (forwardedHost) {
+    allowedHosts.add(forwardedHost.split(",")[0].trim().toLowerCase());
+  }
+
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  if (appUrl) {
+    try {
+      allowedHosts.add(new URL(appUrl).host.toLowerCase());
+    } catch {
+      // Ignore invalid NEXT_PUBLIC_APP_URL
+    }
+  }
+
+  if (allowedHosts.size > 0 && !allowedHosts.has(originHost)) {
+    return {
+      ok: false,
+      error: "Cross-site request blocked for security.",
+    };
+  }
+
+  return { ok: true };
 }
 
 /**
@@ -69,14 +98,25 @@ export interface TurnstileVerificationResult {
 }
 
 /**
- * Verifies a Cloudflare Turnstile response token on the server when TURNSTILE_SECRET_KEY is configured.
- * Free tier friendly: degrades gracefully when Turnstile keys are not yet added to the environment.
+ * Verifies a Cloudflare Turnstile response token on the server.
+ * Fails closed if the public Turnstile widget is enabled without a secret key,
+ * and allows clean setup before Turnstile keys are configured.
  */
 export async function verifyTurnstileToken(
   token: string | undefined | null,
   remoteIp: string
 ): Promise<TurnstileVerificationResult> {
+  const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim();
   const secretKey = process.env.TURNSTILE_SECRET_KEY?.trim();
+
+  if (siteKey && !secretKey) {
+    return {
+      ok: false,
+      error:
+        "Bot protection is half-configured: TURNSTILE_SECRET_KEY is missing in environment variables.",
+    };
+  }
+
   if (!secretKey) {
     return { ok: true, bypassed: true };
   }
@@ -96,7 +136,7 @@ export async function verifyTurnstileToken(
     const body = new URLSearchParams({
       secret: secretKey,
       response: trimmedToken,
-      ...(remoteIp && remoteIp !== "0.0.0.0" ? { remoteip: remoteIp } : {}),
+      ...(remoteIp && remoteIp !== "127.0.0.1" ? { remoteip: remoteIp } : {}),
     });
 
     const response = await fetch(
@@ -124,7 +164,7 @@ export async function verifyTurnstileToken(
     if (!result.success) {
       return {
         ok: false,
-        error: "Security verification expired or failed. Please retry.",
+        error: "Human verification expired or failed. Please check the box and retry.",
       };
     }
 

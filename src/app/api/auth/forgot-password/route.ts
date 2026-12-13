@@ -7,12 +7,21 @@ import {
   hashAuthIdentifier,
   isHoneypotTriggered,
   normalizeEmail,
+  verifySameOrigin,
   verifyTurnstileToken,
 } from "@/lib/auth/security";
 import { getClientIp } from "@/lib/utils/ip";
 import { isSupabaseConfigured } from "@/lib/env";
 
 export async function POST(request: NextRequest) {
+  const originCheck = verifySameOrigin(request);
+  if (!originCheck.ok) {
+    return NextResponse.json(
+      { error: originCheck.error, code: "FORBIDDEN_ORIGIN" },
+      { status: 403 }
+    );
+  }
+
   const ip = getClientIp(request);
   const ipRl = await checkRateLimit(
     `auth:forgot:ip:${ip}`,
@@ -21,14 +30,21 @@ export async function POST(request: NextRequest) {
   );
   if (!ipRl.allowed) {
     return NextResponse.json(
-      { error: "Too many reset requests. Please try again in a few minutes." },
+      {
+        error: "Too many reset requests. Please try again in a few minutes.",
+        code: "RATE_LIMITED",
+      },
       { status: 429, headers: rateLimitHeaders(ipRl) }
     );
   }
 
   if (!isSupabaseConfigured()) {
     return NextResponse.json(
-      { error: "Authentication is not configured yet in .env.local." },
+      {
+        error:
+          "Authentication backend is not connected yet. Add your free Supabase URL and keys in .env.local.",
+        code: "AUTH_NOT_CONFIGURED",
+      },
       { status: 503 }
     );
   }
@@ -37,13 +53,13 @@ export async function POST(request: NextRequest) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+    return NextResponse.json({ error: "Invalid request payload." }, { status: 400 });
   }
 
   const parsed = forgotPasswordSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || "Invalid email" },
+      { error: parsed.error.issues[0]?.message || "Enter a valid email address." },
       { status: 400 }
     );
   }

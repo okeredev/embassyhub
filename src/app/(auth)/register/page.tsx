@@ -6,13 +6,14 @@ import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
-import { CheckCircle2, Loader2, RefreshCw, UserPlus } from "lucide-react";
+import { AlertCircle, CheckCircle2, Loader2, RefreshCw, UserPlus } from "lucide-react";
 import { registerSchema } from "@/lib/validation/schemas";
 import { TurnstileWidget } from "@/components/auth/turnstile-widget";
 import { PasswordInput } from "@/components/auth/password-input";
 import { PasswordStrengthMeter } from "@/components/auth/password-strength-meter";
 import { HoneypotField } from "@/components/auth/honeypot-field";
 import { GoogleAuthButton } from "@/components/auth/google-auth-button";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -32,6 +33,7 @@ export default function RegisterPage() {
   const router = useRouter();
   const [doneMessage, setDoneMessage] = React.useState<string | null>(null);
   const [submittedEmail, setSubmittedEmail] = React.useState("");
+  const [formError, setFormError] = React.useState<string | null>(null);
   const [turnstileToken, setTurnstileToken] = React.useState("");
   const [turnstileResetSignal, setTurnstileResetSignal] = React.useState(0);
   const [resending, setResending] = React.useState(false);
@@ -39,6 +41,7 @@ export default function RegisterPage() {
   const {
     register,
     handleSubmit,
+    setError,
     control,
     formState: { errors, isSubmitting },
   } = useForm<RegisterValues>({
@@ -52,6 +55,8 @@ export default function RegisterPage() {
   });
 
   async function onSubmit(values: RegisterValues) {
+    setFormError(null);
+
     try {
       const res = await fetch("/api/auth/register", {
         method: "POST",
@@ -60,7 +65,22 @@ export default function RegisterPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        toast.error(data.error || "Sign up failed");
+        const message = data.error || "Sign up failed. Please review your details.";
+        if (data.fieldErrors && typeof data.fieldErrors === "object") {
+          for (const [field, fieldMsg] of Object.entries(data.fieldErrors)) {
+            if (
+              field === "fullName" ||
+              field === "phone" ||
+              field === "email" ||
+              field === "password" ||
+              field === "confirmPassword"
+            ) {
+              setError(field, { message: String(fieldMsg) });
+            }
+          }
+        }
+        setFormError(message);
+        toast.error(message);
         setTurnstileResetSignal((n) => n + 1);
         return;
       }
@@ -76,7 +96,9 @@ export default function RegisterPage() {
       setSubmittedEmail(values.email.trim().toLowerCase());
       setDoneMessage(data.message);
     } catch {
-      toast.error("Network error. Please try again.");
+      const message = "Network error. Please check your connection and try again.";
+      setFormError(message);
+      toast.error(message);
     }
   }
 
@@ -149,6 +171,16 @@ export default function RegisterPage() {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        {formError && (
+          <Alert variant="destructive">
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+            <div className="space-y-0.5">
+              <p className="font-semibold">Unable to create account</p>
+              <p className="text-xs leading-relaxed opacity-95">{formError}</p>
+            </div>
+          </Alert>
+        )}
+
         <form onSubmit={handleSubmit(onSubmit)} className="relative space-y-4">
           <HoneypotField registration={register("website")} />
 
@@ -158,10 +190,11 @@ export default function RegisterPage() {
               id="fullName"
               placeholder="Chinedu Okafor"
               autoComplete="name"
+              aria-invalid={Boolean(errors.fullName)}
               {...register("fullName")}
             />
             {errors.fullName && (
-              <p className="text-xs text-destructive">
+              <p className="text-xs font-medium text-destructive">
                 {errors.fullName.message}
               </p>
             )}
@@ -174,10 +207,13 @@ export default function RegisterPage() {
               type="tel"
               placeholder="08012345678"
               autoComplete="tel"
+              aria-invalid={Boolean(errors.phone)}
               {...register("phone")}
             />
             {errors.phone && (
-              <p className="text-xs text-destructive">{errors.phone.message}</p>
+              <p className="text-xs font-medium text-destructive">
+                {errors.phone.message}
+              </p>
             )}
           </div>
 
@@ -188,10 +224,13 @@ export default function RegisterPage() {
               type="email"
               placeholder="you@example.com"
               autoComplete="email"
+              aria-invalid={Boolean(errors.email)}
               {...register("email")}
             />
             {errors.email && (
-              <p className="text-xs text-destructive">{errors.email.message}</p>
+              <p className="text-xs font-medium text-destructive">
+                {errors.email.message}
+              </p>
             )}
           </div>
 
@@ -202,10 +241,11 @@ export default function RegisterPage() {
                 id="password"
                 placeholder="Min 8 chars, A-z, 0-9"
                 autoComplete="new-password"
+                aria-invalid={Boolean(errors.password)}
                 {...register("password")}
               />
               {errors.password && (
-                <p className="text-xs text-destructive">
+                <p className="text-xs font-medium text-destructive">
                   {errors.password.message}
                 </p>
               )}
@@ -216,10 +256,11 @@ export default function RegisterPage() {
                 id="confirmPassword"
                 placeholder="Repeat password"
                 autoComplete="new-password"
+                aria-invalid={Boolean(errors.confirmPassword)}
                 {...register("confirmPassword")}
               />
               {errors.confirmPassword && (
-                <p className="text-xs text-destructive">
+                <p className="text-xs font-medium text-destructive">
                   {errors.confirmPassword.message}
                 </p>
               )}

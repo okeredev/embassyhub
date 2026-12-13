@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
-import { Loader2, LogIn, MailCheck, RefreshCw } from "lucide-react";
+import { AlertCircle, Loader2, LogIn, MailCheck, RefreshCw } from "lucide-react";
 import { loginSchema } from "@/lib/validation/schemas";
 import { sanitizeNextPath } from "@/lib/auth/redirect";
 import { TurnstileWidget } from "@/components/auth/turnstile-widget";
@@ -29,6 +29,12 @@ import type { z } from "zod";
 
 type LoginValues = z.infer<typeof loginSchema>;
 
+interface LoginErrorState {
+  title: string;
+  message: string;
+  code?: string;
+}
+
 function LoginFormInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -36,6 +42,7 @@ function LoginFormInner() {
   const urlError = searchParams.get("error");
   const [turnstileToken, setTurnstileToken] = React.useState("");
   const [turnstileResetSignal, setTurnstileResetSignal] = React.useState(0);
+  const [authError, setAuthError] = React.useState<LoginErrorState | null>(null);
   const [needsVerification, setNeedsVerification] = React.useState(false);
   const [resending, setResending] = React.useState(false);
   const [resendDone, setResendDone] = React.useState<string | null>(null);
@@ -43,6 +50,7 @@ function LoginFormInner() {
   const {
     register,
     handleSubmit,
+    setError,
     control,
     formState: { errors, isSubmitting },
   } = useForm<LoginValues>({
@@ -52,6 +60,7 @@ function LoginFormInner() {
   const emailValue = useWatch({ control, name: "email", defaultValue: "" });
 
   async function onSubmit(values: LoginValues) {
+    setAuthError(null);
     setNeedsVerification(false);
     setResendDone(null);
 
@@ -62,11 +71,38 @@ function LoginFormInner() {
         body: JSON.stringify({ ...values, turnstileToken }),
       });
       const data = await res.json();
+
       if (!res.ok) {
-        if (data.code === "EMAIL_NOT_CONFIRMED") {
-          setNeedsVerification(true);
+        const message = data.error || "Sign in failed. Please check your details.";
+        const code = typeof data.code === "string" ? data.code : undefined;
+
+        if (data.fieldErrors && typeof data.fieldErrors === "object") {
+          for (const [field, fieldMsg] of Object.entries(data.fieldErrors)) {
+            if (field === "email" || field === "password") {
+              setError(field, { message: String(fieldMsg) });
+            }
+          }
         }
-        toast.error(data.error || "Sign in failed");
+
+        if (code === "EMAIL_NOT_CONFIRMED") {
+          setNeedsVerification(true);
+        } else {
+          const title =
+            code === "INVALID_CREDENTIALS"
+              ? "Incorrect email or password"
+              : code === "ACCOUNT_COOLDOWN"
+                ? "Account temporarily locked"
+                : code === "ACCOUNT_SUSPENDED"
+                  ? "Account suspended"
+                  : code === "TURNSTILE_FAILED"
+                    ? "Security verification required"
+                    : code === "AUTH_NOT_CONFIGURED"
+                      ? "Supabase keys required in .env.local"
+                      : "Sign in failed";
+          setAuthError({ title, message, code });
+        }
+
+        toast.error(message);
         setTurnstileResetSignal((n) => n + 1);
         return;
       }
@@ -75,17 +111,22 @@ function LoginFormInner() {
       router.push(nextPath);
       router.refresh();
     } catch {
-      toast.error("Network error. Please check your connection.");
+      const message = "Network error. Please check your internet connection and try again.";
+      setAuthError({ title: "Connection issue", message });
+      toast.error(message);
     }
   }
 
   async function handleResendVerification() {
     if (!emailValue?.trim()) {
-      toast.error("Enter your email address first so we can resend your link.");
+      const message = "Enter your email address above first so we can resend your verification link.";
+      setAuthError({ title: "Email required", message });
+      toast.error(message);
       return;
     }
 
     setResending(true);
+    setAuthError(null);
     try {
       const res = await fetch("/api/auth/resend-verification", {
         method: "POST",
@@ -97,14 +138,19 @@ function LoginFormInner() {
       });
       const data = await res.json();
       if (!res.ok) {
-        toast.error(data.error || "Unable to resend link right now.");
+        const message = data.error || "Unable to resend verification email right now.";
+        setAuthError({ title: "Verification resend failed", message });
+        toast.error(message);
         setTurnstileResetSignal((n) => n + 1);
         return;
       }
       setResendDone(data.message);
-      toast.success("Verification email check sent!");
+      setNeedsVerification(false);
+      toast.success("Verification email sent!");
     } catch {
-      toast.error("Network error. Please try again.");
+      const message = "Network error while resending email. Please try again.";
+      setAuthError({ title: "Connection issue", message });
+      toast.error(message);
     } finally {
       setResending(false);
     }
@@ -121,25 +167,57 @@ function LoginFormInner() {
       <CardContent className="space-y-4">
         {urlError === "suspended" && (
           <Alert variant="destructive">
-            Your account has been suspended. Please contact support.
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-semibold">Account suspended</p>
+              <p className="text-xs opacity-90">
+                Your account has been suspended. Please contact customer support.
+              </p>
+            </div>
           </Alert>
         )}
+
         {urlError === "auth_callback_failed" && (
           <Alert variant="destructive">
-            Verification or sign-in link expired or invalid. Please sign in again or request a new link.
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-semibold">Sign-in or confirmation link expired</p>
+              <p className="text-xs opacity-90">
+                The link may have already been used or timed out. Sign in below or request a fresh link.
+              </p>
+            </div>
+          </Alert>
+        )}
+
+        {authError && (
+          <Alert variant="destructive">
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <p className="font-semibold">{authError.title}</p>
+              <p className="text-xs leading-relaxed opacity-95">{authError.message}</p>
+              {(authError.code === "INVALID_CREDENTIALS" ||
+                authError.code === "ACCOUNT_COOLDOWN") && (
+                <p className="pt-0.5 text-xs">
+                  <Link
+                    href="/forgot-password"
+                    className="font-semibold underline hover:opacity-80"
+                  >
+                    Reset your password now
+                  </Link>
+                </p>
+              )}
+            </div>
           </Alert>
         )}
 
         {(needsVerification || resendDone) && (
           <Alert variant={resendDone ? "info" : "warning"}>
+            <MailCheck className="h-4 w-4 shrink-0 mt-0.5" />
             <div className="space-y-2">
-              <div className="flex items-start gap-2">
-                <MailCheck className="h-4 w-4 shrink-0 mt-0.5" />
-                <span>
-                  {resendDone ||
-                    "Your email is not verified yet. Check your inbox/spam or resend a fresh link."}
-                </span>
-              </div>
+              <p className="text-xs leading-relaxed">
+                {resendDone ||
+                  "Your email address is not verified yet. Open the verification email in your inbox/spam, or resend a new link."}
+              </p>
               {!resendDone && (
                 <Button
                   type="button"
@@ -170,10 +248,13 @@ function LoginFormInner() {
               type="email"
               autoComplete="email"
               placeholder="you@example.com"
+              aria-invalid={Boolean(errors.email)}
               {...register("email")}
             />
             {errors.email && (
-              <p className="text-xs text-destructive">{errors.email.message}</p>
+              <p className="text-xs font-medium text-destructive">
+                {errors.email.message}
+              </p>
             )}
           </div>
 
@@ -191,10 +272,11 @@ function LoginFormInner() {
               id="password"
               autoComplete="current-password"
               placeholder="••••••••"
+              aria-invalid={Boolean(errors.password)}
               {...register("password")}
             />
             {errors.password && (
-              <p className="text-xs text-destructive">
+              <p className="text-xs font-medium text-destructive">
                 {errors.password.message}
               </p>
             )}

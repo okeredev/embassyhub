@@ -3,10 +3,25 @@ import { createServerClient } from "@supabase/ssr";
 import { sanitizeNextPath } from "@/lib/auth/redirect";
 
 export async function proxy(request: NextRequest) {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
+  const pathname = request.nextUrl.pathname;
+  const isProtected =
+    pathname.startsWith("/dashboard") ||
+    pathname.startsWith("/staff") ||
+    pathname.startsWith("/admin");
 
-  if (!url || !anonKey) {
+  const isValidSupabaseConfig =
+    Boolean(url && anonKey) &&
+    !url?.includes("your-project-ref") &&
+    !anonKey?.includes("your-supabase");
+
+  if (!isValidSupabaseConfig) {
+    if (isProtected) {
+      const loginUrl = new URL("/login", request.url);
+      loginUrl.searchParams.set("next", sanitizeNextPath(pathname, "/dashboard"));
+      return NextResponse.redirect(loginUrl);
+    }
     return NextResponse.next();
   }
 
@@ -14,7 +29,7 @@ export async function proxy(request: NextRequest) {
     request: { headers: request.headers },
   });
 
-  const supabase = createServerClient(url, anonKey, {
+  const supabase = createServerClient(url!, anonKey!, {
     cookies: {
       getAll() {
         return request.cookies.getAll();
@@ -36,12 +51,6 @@ export async function proxy(request: NextRequest) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-
-  const pathname = request.nextUrl.pathname;
-  const isProtected =
-    pathname.startsWith("/dashboard") ||
-    pathname.startsWith("/staff") ||
-    pathname.startsWith("/admin");
 
   if (isProtected && !user) {
     const loginUrl = new URL("/login", request.url);

@@ -13,12 +13,21 @@ import {
   hashAuthIdentifier,
   isHoneypotTriggered,
   normalizeEmail,
+  verifySameOrigin,
   verifyTurnstileToken,
 } from "@/lib/auth/security";
 import { getClientIp } from "@/lib/utils/ip";
 import { isSupabaseConfigured } from "@/lib/env";
 
 export async function POST(request: NextRequest) {
+  const originCheck = verifySameOrigin(request);
+  if (!originCheck.ok) {
+    return NextResponse.json(
+      { error: originCheck.error, code: "FORBIDDEN_ORIGIN" },
+      { status: 403 }
+    );
+  }
+
   const ip = getClientIp(request);
   const ipRl = await checkRateLimit(
     `auth:login:ip:${ip}`,
@@ -26,8 +35,12 @@ export async function POST(request: NextRequest) {
     AUTH_LIMITS.loginIpWindowSec
   );
   if (!ipRl.allowed) {
+    const mins = formatLockoutMinutes(ipRl.resetEpoch);
     return NextResponse.json(
-      { error: "Too many sign-in attempts from this network. Please wait a few minutes." },
+      {
+        error: `Too many sign-in attempts from this network. Please wait ${mins} minute${mins === 1 ? "" : "s"} before trying again.`,
+        code: "RATE_LIMITED",
+      },
       { status: 429, headers: rateLimitHeaders(ipRl) }
     );
   }
@@ -36,7 +49,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         error:
-          "Authentication is not connected yet. Add your free Supabase keys in .env.local to enable sign in.",
+          "Authentication backend is not connected yet. Add your free Supabase URL and keys in .env.local and restart the server.",
+        code: "AUTH_NOT_CONFIGURED",
       },
       { status: 503 }
     );
@@ -46,20 +60,32 @@ export async function POST(request: NextRequest) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "Invalid request payload" }, { status: 400 });
+    return NextResponse.json(
+      { error: "Invalid request payload.", code: "BAD_REQUEST" },
+      { status: 400 }
+    );
   }
 
   const parsed = loginSchema.safeParse(body);
   if (!parsed.success) {
+    const fieldErrors: Record<string, string> = {};
+    for (const issue of parsed.error.issues) {
+      const key = String(issue.path[0] || "form");
+      if (!fieldErrors[key]) fieldErrors[key] = issue.message;
+    }
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || "Invalid credentials" },
+      {
+        error: parsed.error.issues[0]?.message || "Please enter a valid email and password.",
+        code: "VALIDATION_ERROR",
+        fieldErrors,
+      },
       { status: 400 }
     );
   }
 
   if (isHoneypotTriggered(parsed.data.website)) {
     return NextResponse.json(
-      { error: "Unable to complete request." },
+      { error: "Unable to verify request.", code: "BOT_DETECTED" },
       { status: 400 }
     );
   }
@@ -67,7 +93,10 @@ export async function POST(request: NextRequest) {
   const turnstile = await verifyTurnstileToken(parsed.data.turnstileToken, ip);
   if (!turnstile.ok) {
     return NextResponse.json(
-      { error: turnstile.error || "Security verification failed." },
+      {
+        error: turnstile.error || "Human security check failed. Please retry.",
+        code: "TURNSTILE_FAILED",
+      },
       { status: 400 }
     );
   }
@@ -85,8 +114,9 @@ export async function POST(request: NextRequest) {
     const mins = formatLockoutMinutes(lockoutStatus.resetEpoch);
     return NextResponse.json(
       {
-        error: `Too many failed sign-in attempts for this account. Try again in ${mins} minute${mins === 1 ? "" : "s"} or reset your password.`,
+        error: `Too many incorrect password attempts. Sign-in for this account is paused for ${mins} minute${mins === 1 ? "" : "s"} for security. You can also reset your password below.`,
         code: "ACCOUNT_COOLDOWN",
+        retryAfterMinutes: mins,
       },
       { status: 429, headers: rateLimitHeaders(lockoutStatus) }
     );
@@ -99,18 +129,29 @@ export async function POST(request: NextRequest) {
   });
 
   if (error || !data.user) {
+    const msg = error?.message || "";
     const isUnconfirmed =
       error?.code === "email_not_confirmed" ||
-      /email not confirmed/i.test(error?.message || "");
+      /email not confirmed/i.test(msg);
 
     if (isUnconfirmed) {
       return NextResponse.json(
         {
           error:
-            "Your email address is not verified yet. Please check your inbox or resend the verification email below.",
+            "Your email address is not verified yet. Open the confirmation link in your inbox (or spam folder), or resend a fresh link below.",
           code: "EMAIL_NOT_CONFIRMED",
         },
         { status: 403, headers: rateLimitHeaders(ipRl) }
+      );
+    }
+
+    if (error?.status === 429 || /rate limit/i.test(msg)) {
+      return NextResponse.json(
+        {
+          error: "Too many authentication requests right now. Please wait a minute and try again.",
+          code: "RATE_LIMITED",
+        },
+        { status: 429, headers: rateLimitHeaders(ipRl) }
       );
     }
 
@@ -124,15 +165,21 @@ export async function POST(request: NextRequest) {
       const mins = formatLockoutMinutes(failedResult.resetEpoch);
       return NextResponse.json(
         {
-          error: `Too many failed sign-in attempts. For your protection, please wait ${mins} minutes or use Forgot Password.`,
+          error: `Incorrect email or password. Maximum failed attempts reached — account sign-in is paused for ${mins} minutes. Use Forgot Password if you forgot your password.`,
           code: "ACCOUNT_COOLDOWN",
+          retryAfterMinutes: mins,
         },
         { status: 429, headers: rateLimitHeaders(failedResult) }
       );
     }
 
+    const attemptsLeft = failedResult.remaining;
     return NextResponse.json(
-      { error: "Invalid email or password" },
+      {
+        error: `Incorrect email or password. Please check your spelling or Caps Lock and try again. (${attemptsLeft} attempt${attemptsLeft === 1 ? "" : "s"} remaining before a 15-minute cooldown.)`,
+        code: "INVALID_CREDENTIALS",
+        remainingAttempts: attemptsLeft,
+      },
       { status: 401, headers: rateLimitHeaders(ipRl) }
     );
   }
@@ -148,7 +195,10 @@ export async function POST(request: NextRequest) {
   if (profile?.is_suspended) {
     await supabase.auth.signOut();
     return NextResponse.json(
-      { error: "Your account is currently suspended. Please contact support." },
+      {
+        error: "Your account is currently suspended. Please contact customer support for assistance.",
+        code: "ACCOUNT_SUSPENDED",
+      },
       { status: 403 }
     );
   }

@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
-import { AlertTriangle, KeyRound, Loader2 } from "lucide-react";
+import { AlertCircle, AlertTriangle, KeyRound, Loader2 } from "lucide-react";
 import { resetPasswordSchema } from "@/lib/validation/schemas";
 import { createClient } from "@/lib/supabase/client";
 import { PasswordInput } from "@/components/auth/password-input";
@@ -31,6 +31,7 @@ export function ResetPasswordForm({
   hasRecoverySession: boolean;
 }) {
   const router = useRouter();
+  const [formError, setFormError] = React.useState<string | null>(null);
   const {
     register,
     handleSubmit,
@@ -47,12 +48,14 @@ export function ResetPasswordForm({
   });
 
   async function onSubmit(values: ResetValues) {
+    setFormError(null);
     try {
       const supabase = createClient();
       const { error } = await supabase.auth.updateUser({
         password: values.password,
       });
       if (error) {
+        setFormError(error.message);
         toast.error(error.message);
         return;
       }
@@ -60,7 +63,9 @@ export function ResetPasswordForm({
       router.push("/dashboard");
       router.refresh();
     } catch {
-      toast.error("Unable to update password.");
+      const message = "Unable to update password right now. Please try again.";
+      setFormError(message);
+      toast.error(message);
     }
   }
 
@@ -75,12 +80,10 @@ export function ResetPasswordForm({
         </CardHeader>
         <CardContent className="space-y-4">
           <Alert variant="warning">
-            <div className="flex items-start gap-2">
-              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
-              <span>
-                Please request a fresh password reset link and click the button inside your email.
-              </span>
-            </div>
+            <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+            <span>
+              Please request a fresh password reset link and open it directly from your email inbox.
+            </span>
           </Alert>
           <Button asChild className="w-full">
             <Link href="/forgot-password">Request New Reset Link</Link>
@@ -98,7 +101,14 @@ export function ResetPasswordForm({
           Enter a strong password (8+ chars with uppercase, lowercase, and a number).
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-4">
+        {formError && (
+          <Alert variant="destructive">
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+            <p className="text-xs leading-relaxed">{formError}</p>
+          </Alert>
+        )}
+
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="password">New Password</Label>
@@ -106,11 +116,12 @@ export function ResetPasswordForm({
               id="password"
               placeholder="Min 8 characters"
               autoComplete="new-password"
+              aria-invalid={Boolean(errors.password)}
               {...register("password")}
             />
             <PasswordStrengthMeter password={passwordValue} />
             {errors.password && (
-              <p className="text-xs text-destructive">
+              <p className="text-xs font-medium text-destructive">
                 {errors.password.message}
               </p>
             )}
@@ -121,10 +132,11 @@ export function ResetPasswordForm({
               id="confirmPassword"
               placeholder="Repeat password"
               autoComplete="new-password"
+              aria-invalid={Boolean(errors.confirmPassword)}
               {...register("confirmPassword")}
             />
             {errors.confirmPassword && (
-              <p className="text-xs text-destructive">
+              <p className="text-xs font-medium text-destructive">
                 {errors.confirmPassword.message}
               </p>
             )}

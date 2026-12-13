@@ -7,12 +7,21 @@ import {
   hashAuthIdentifier,
   isHoneypotTriggered,
   normalizeEmail,
+  verifySameOrigin,
   verifyTurnstileToken,
 } from "@/lib/auth/security";
 import { getClientIp } from "@/lib/utils/ip";
 import { isSupabaseConfigured } from "@/lib/env";
 
 export async function POST(request: NextRequest) {
+  const originCheck = verifySameOrigin(request);
+  if (!originCheck.ok) {
+    return NextResponse.json(
+      { error: originCheck.error, code: "FORBIDDEN_ORIGIN" },
+      { status: 403 }
+    );
+  }
+
   const ip = getClientIp(request);
   const ipRl = await checkRateLimit(
     `auth:resend:ip:${ip}`,
@@ -28,7 +37,7 @@ export async function POST(request: NextRequest) {
 
   if (!isSupabaseConfigured()) {
     return NextResponse.json(
-      { error: "Authentication is not configured yet in .env.local." },
+      { error: "Authentication backend is not configured yet in .env.local." },
       { status: 503 }
     );
   }
@@ -37,13 +46,13 @@ export async function POST(request: NextRequest) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+    return NextResponse.json({ error: "Invalid request payload." }, { status: 400 });
   }
 
   const parsed = resendVerificationSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || "Enter a valid email address" },
+      { error: parsed.error.issues[0]?.message || "Enter a valid email address." },
       { status: 400 }
     );
   }
@@ -87,7 +96,6 @@ export async function POST(request: NextRequest) {
     },
   });
 
-  // Neutral response prevents using resend to enumerate registered accounts
   return NextResponse.json(
     {
       success: true,
