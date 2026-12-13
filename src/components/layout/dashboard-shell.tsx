@@ -32,6 +32,7 @@ interface DashboardShellProps {
     email: string;
     role: UserRole;
     walletBalanceKobo: number;
+    needsPhone?: boolean;
   };
   children: React.ReactNode;
 }
@@ -209,7 +210,19 @@ export function DashboardShell({
           </div>
         )}
 
-        <main className="flex-1 min-w-0">{children}</main>
+        <main className="flex-1 min-w-0 space-y-4">
+          {user.needsPhone && pathname !== "/dashboard/profile" && (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-amber-400/40 bg-amber-500/10 px-4 py-3 text-sm backdrop-blur-md">
+              <p className="text-amber-900 dark:text-amber-200">
+                Add your Nigerian WhatsApp / phone number so we can send instant order alerts &amp; receipts.
+              </p>
+              <Button size="sm" variant="accent" asChild className="shrink-0">
+                <Link href="/dashboard/profile">Add Phone Number</Link>
+              </Button>
+            </div>
+          )}
+          {children}
+        </main>
       </div>
     </div>
   );

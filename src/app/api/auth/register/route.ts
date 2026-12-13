@@ -2,22 +2,36 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { registerSchema } from "@/lib/validation/schemas";
 import { checkRateLimit, rateLimitHeaders } from "@/lib/rate-limit";
+import {
+  AUTH_LIMITS,
+  hashAuthIdentifier,
+  isHoneypotTriggered,
+  normalizeEmail,
+  verifyTurnstileToken,
+} from "@/lib/auth/security";
 import { getClientIp } from "@/lib/utils/ip";
 import { isSupabaseConfigured } from "@/lib/env";
 
 export async function POST(request: NextRequest) {
   const ip = getClientIp(request);
-  const rl = await checkRateLimit(`auth:register:${ip}`, 10, 600);
-  if (!rl.allowed) {
+  const ipRl = await checkRateLimit(
+    `auth:register:ip:${ip}`,
+    AUTH_LIMITS.registerIpMax,
+    AUTH_LIMITS.registerIpWindowSec
+  );
+  if (!ipRl.allowed) {
     return NextResponse.json(
       { error: "Too many sign-up attempts. Please try again later." },
-      { status: 429, headers: rateLimitHeaders(rl) }
+      { status: 429, headers: rateLimitHeaders(ipRl) }
     );
   }
 
   if (!isSupabaseConfigured()) {
     return NextResponse.json(
-      { error: "Supabase environment variables are not configured yet." },
+      {
+        error:
+          "Authentication is not connected yet. Add your free Supabase keys in .env.local to enable sign up.",
+      },
       { status: 503 }
     );
   }
@@ -37,12 +51,39 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const appUrl =
-    process.env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin;
+  if (isHoneypotTriggered(parsed.data.website)) {
+    return NextResponse.json(
+      { error: "Unable to process registration." },
+      { status: 400 }
+    );
+  }
+
+  const turnstile = await verifyTurnstileToken(parsed.data.turnstileToken, ip);
+  if (!turnstile.ok) {
+    return NextResponse.json(
+      { error: turnstile.error || "Security verification failed." },
+      { status: 400 }
+    );
+  }
+
+  const email = normalizeEmail(parsed.data.email);
+  const emailRl = await checkRateLimit(
+    `auth:register:email:${hashAuthIdentifier(email)}`,
+    AUTH_LIMITS.registerEmailMax,
+    AUTH_LIMITS.registerEmailWindowSec
+  );
+  if (!emailRl.allowed) {
+    return NextResponse.json(
+      { error: "Please wait a few minutes before retrying with this email address." },
+      { status: 429, headers: rateLimitHeaders(emailRl) }
+    );
+  }
+
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin;
 
   const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase.auth.signUp({
-    email: parsed.data.email,
+    email,
     password: parsed.data.password,
     options: {
       emailRedirectTo: `${appUrl}/auth/callback?next=/dashboard`,
@@ -54,22 +95,44 @@ export async function POST(request: NextRequest) {
   });
 
   if (error) {
+    const msg = error.message.toLowerCase();
+    // Neutral response when an email is already registered to prevent account enumeration
+    if (msg.includes("already") || msg.includes("registered")) {
+      return NextResponse.json(
+        {
+          success: true,
+          requiresEmailVerification: true,
+          message:
+            "Check your email inbox (and spam folder) to verify your account. If you already registered earlier, try signing in or resetting your password.",
+        },
+        { status: 201, headers: rateLimitHeaders(ipRl) }
+      );
+    }
+
     return NextResponse.json(
       { error: error.message },
-      { status: 400, headers: rateLimitHeaders(rl) }
+      { status: 400, headers: rateLimitHeaders(ipRl) }
     );
   }
 
-  const requiresEmailVerification = !data.session;
+  if (data.session) {
+    return NextResponse.json(
+      {
+        success: true,
+        requiresEmailVerification: false,
+        message: "Account created successfully! Redirecting to your dashboard...",
+      },
+      { status: 201, headers: rateLimitHeaders(ipRl) }
+    );
+  }
 
   return NextResponse.json(
     {
       success: true,
-      requiresEmailVerification,
-      message: requiresEmailVerification
-        ? "Account created! Please check your email inbox to verify your account before signing in."
-        : "Account created successfully!",
+      requiresEmailVerification: true,
+      message:
+        "Check your email inbox (and spam folder) to verify your account. If you already registered earlier, try signing in or resetting your password.",
     },
-    { status: 201, headers: rateLimitHeaders(rl) }
+    { status: 201, headers: rateLimitHeaders(ipRl) }
   );
 }

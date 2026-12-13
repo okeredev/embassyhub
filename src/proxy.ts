@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import { sanitizeNextPath } from "@/lib/auth/redirect";
 
 export async function proxy(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -44,11 +45,14 @@ export async function proxy(request: NextRequest) {
 
   if (isProtected && !user) {
     const loginUrl = new URL("/login", request.url);
-    loginUrl.searchParams.set("next", pathname);
+    loginUrl.searchParams.set("next", sanitizeNextPath(pathname, "/dashboard"));
     return NextResponse.redirect(loginUrl);
   }
 
-  if (user && (pathname.startsWith("/staff") || pathname.startsWith("/admin"))) {
+  const isAuthPage = pathname === "/login" || pathname === "/register";
+  const hasAuthError = Boolean(request.nextUrl.searchParams.get("error"));
+
+  if (user && (isAuthPage || pathname.startsWith("/staff") || pathname.startsWith("/admin"))) {
     const { data: profile } = await supabase
       .from("profiles")
       .select("role, is_suspended")
@@ -56,7 +60,14 @@ export async function proxy(request: NextRequest) {
       .single();
 
     if (profile?.is_suspended) {
+      if (isAuthPage) {
+        return response;
+      }
       return NextResponse.redirect(new URL("/login?error=suspended", request.url));
+    }
+
+    if (isAuthPage && !hasAuthError) {
+      return NextResponse.redirect(new URL("/dashboard", request.url));
     }
 
     if (pathname.startsWith("/admin") && profile?.role !== "admin") {

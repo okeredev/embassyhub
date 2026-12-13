@@ -22,6 +22,7 @@ export default async function DashboardLayout({
         email: session.email,
         role: session.profile.role,
         walletBalanceKobo: session.walletBalanceKobo,
+        needsPhone: !session.profile.phone?.trim(),
       }}
     >
       {children}

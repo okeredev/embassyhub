@@ -2,13 +2,17 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useForm } from "react-hook-form";
+import { useRouter } from "next/navigation";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
-import { CheckCircle2, Loader2, UserPlus } from "lucide-react";
+import { CheckCircle2, Loader2, RefreshCw, UserPlus } from "lucide-react";
 import { registerSchema } from "@/lib/validation/schemas";
-import { createClient } from "@/lib/supabase/client";
-import { isSupabaseConfigured } from "@/lib/env";
+import { TurnstileWidget } from "@/components/auth/turnstile-widget";
+import { PasswordInput } from "@/components/auth/password-input";
+import { PasswordStrengthMeter } from "@/components/auth/password-strength-meter";
+import { HoneypotField } from "@/components/auth/honeypot-field";
+import { GoogleAuthButton } from "@/components/auth/google-auth-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -25,15 +29,26 @@ import type { z } from "zod";
 type RegisterValues = z.infer<typeof registerSchema>;
 
 export default function RegisterPage() {
+  const router = useRouter();
   const [doneMessage, setDoneMessage] = React.useState<string | null>(null);
-  const [googleLoading, setGoogleLoading] = React.useState(false);
+  const [submittedEmail, setSubmittedEmail] = React.useState("");
+  const [turnstileToken, setTurnstileToken] = React.useState("");
+  const [turnstileResetSignal, setTurnstileResetSignal] = React.useState(0);
+  const [resending, setResending] = React.useState(false);
 
   const {
     register,
     handleSubmit,
+    control,
     formState: { errors, isSubmitting },
   } = useForm<RegisterValues>({
     resolver: zodResolver(registerSchema),
+  });
+
+  const passwordValue = useWatch({
+    control,
+    name: "password",
+    defaultValue: "",
   });
 
   async function onSubmit(values: RegisterValues) {
@@ -41,47 +56,58 @@ export default function RegisterPage() {
       const res = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(values),
+        body: JSON.stringify({ ...values, turnstileToken }),
       });
       const data = await res.json();
       if (!res.ok) {
         toast.error(data.error || "Sign up failed");
+        setTurnstileResetSignal((n) => n + 1);
         return;
       }
-      toast.success("Account created!");
+
+      if (data.requiresEmailVerification === false) {
+        toast.success("Account created!");
+        router.push("/dashboard");
+        router.refresh();
+        return;
+      }
+
+      toast.success("Verification email sent!");
+      setSubmittedEmail(values.email.trim().toLowerCase());
       setDoneMessage(data.message);
     } catch {
       toast.error("Network error. Please try again.");
     }
   }
 
-  async function handleGoogleSignIn() {
-    if (!isSupabaseConfigured()) {
-      toast.error("Supabase is not configured yet.");
-      return;
-    }
-    setGoogleLoading(true);
+  async function handleResend() {
+    if (!submittedEmail) return;
+    setResending(true);
     try {
-      const supabase = createClient();
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          redirectTo: `${window.location.origin}/auth/callback?next=/dashboard`,
-        },
+      const res = await fetch("/api/auth/resend-verification", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: submittedEmail,
+          turnstileToken,
+        }),
       });
-      if (error) {
-        toast.error(error.message);
-        setGoogleLoading(false);
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || "Unable to resend right now.");
+        return;
       }
+      toast.success(data.message);
     } catch {
-      toast.error("Unable to start Google sign-in");
-      setGoogleLoading(false);
+      toast.error("Network error. Please try again.");
+    } finally {
+      setResending(false);
     }
   }
 
   if (doneMessage) {
     return (
-      <Card>
+      <Card className="glass-surface border-white/60 dark:border-white/15 shadow-2xl">
         <CardHeader className="text-center">
           <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-secondary text-primary">
             <CheckCircle2 className="h-6 w-6" />
@@ -89,26 +115,43 @@ export default function RegisterPage() {
           <CardTitle>Check your email</CardTitle>
           <CardDescription>{doneMessage}</CardDescription>
         </CardHeader>
-        <CardFooter className="justify-center">
+        <CardFooter className="flex-col gap-2.5">
           <Button asChild className="w-full">
             <Link href="/login">Go to Sign In</Link>
           </Button>
+          {submittedEmail && (
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              onClick={handleResend}
+              disabled={resending}
+            >
+              {resending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <RefreshCw className="h-4 w-4" />
+              )}
+              Resend Verification Link
+            </Button>
+          )}
         </CardFooter>
       </Card>
     );
   }
 
   return (
-    <Card>
+    <Card className="glass-surface border-white/60 dark:border-white/15 shadow-2xl">
       <CardHeader>
         <CardTitle className="text-2xl">Create your free account</CardTitle>
         <CardDescription>
-          Get a Naira wallet for instant exam PINs, bills, and cyber café
-          services.
+          Get a Naira wallet for instant exam PINs, bills, and cyber café services.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <form onSubmit={handleSubmit(onSubmit)} className="relative space-y-4">
+          <HoneypotField registration={register("website")} />
+
           <div className="space-y-1.5">
             <Label htmlFor="fullName">Full Name</Label>
             <Input
@@ -155,10 +198,9 @@ export default function RegisterPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="password">Password</Label>
-              <Input
+              <PasswordInput
                 id="password"
-                type="password"
-                placeholder="Min 8 characters"
+                placeholder="Min 8 chars, A-z, 0-9"
                 autoComplete="new-password"
                 {...register("password")}
               />
@@ -170,9 +212,8 @@ export default function RegisterPage() {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="confirmPassword">Confirm Password</Label>
-              <Input
+              <PasswordInput
                 id="confirmPassword"
-                type="password"
                 placeholder="Repeat password"
                 autoComplete="new-password"
                 {...register("confirmPassword")}
@@ -185,6 +226,13 @@ export default function RegisterPage() {
             </div>
           </div>
 
+          <PasswordStrengthMeter password={passwordValue} />
+
+          <TurnstileWidget
+            onVerify={setTurnstileToken}
+            resetSignal={turnstileResetSignal}
+          />
+
           <Button type="submit" className="w-full" disabled={isSubmitting}>
             {isSubmitting ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -195,25 +243,7 @@ export default function RegisterPage() {
           </Button>
         </form>
 
-        <div className="relative my-2">
-          <div className="absolute inset-0 flex items-center">
-            <span className="w-full border-t border-border" />
-          </div>
-          <div className="relative flex justify-center text-xs uppercase">
-            <span className="bg-card px-2 text-muted-foreground">Or</span>
-          </div>
-        </div>
-
-        <Button
-          type="button"
-          variant="outline"
-          className="w-full"
-          onClick={handleGoogleSignIn}
-          disabled={googleLoading}
-        >
-          {googleLoading && <Loader2 className="h-4 w-4 animate-spin" />}
-          Sign up with Google
-        </Button>
+        <GoogleAuthButton label="Sign up with Google" nextPath="/dashboard" />
       </CardContent>
       <CardFooter className="justify-center border-t border-border pt-4">
         <p className="text-sm text-muted-foreground">

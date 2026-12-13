@@ -3,13 +3,16 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
-import { Loader2, LogIn } from "lucide-react";
+import { Loader2, LogIn, MailCheck, RefreshCw } from "lucide-react";
 import { loginSchema } from "@/lib/validation/schemas";
-import { createClient } from "@/lib/supabase/client";
-import { isSupabaseConfigured } from "@/lib/env";
+import { sanitizeNextPath } from "@/lib/auth/redirect";
+import { TurnstileWidget } from "@/components/auth/turnstile-widget";
+import { PasswordInput } from "@/components/auth/password-input";
+import { HoneypotField } from "@/components/auth/honeypot-field";
+import { GoogleAuthButton } from "@/components/auth/google-auth-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -29,73 +32,90 @@ type LoginValues = z.infer<typeof loginSchema>;
 function LoginFormInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const nextPath = searchParams.get("next") || "/dashboard";
+  const nextPath = sanitizeNextPath(searchParams.get("next"), "/dashboard");
   const urlError = searchParams.get("error");
-  const [googleLoading, setGoogleLoading] = React.useState(false);
+  const [turnstileToken, setTurnstileToken] = React.useState("");
+  const [turnstileResetSignal, setTurnstileResetSignal] = React.useState(0);
+  const [needsVerification, setNeedsVerification] = React.useState(false);
+  const [resending, setResending] = React.useState(false);
+  const [resendDone, setResendDone] = React.useState<string | null>(null);
 
   const {
     register,
     handleSubmit,
+    control,
     formState: { errors, isSubmitting },
   } = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
   });
 
+  const emailValue = useWatch({ control, name: "email", defaultValue: "" });
+
   async function onSubmit(values: LoginValues) {
+    setNeedsVerification(false);
+    setResendDone(null);
+
     try {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(values),
+        body: JSON.stringify({ ...values, turnstileToken }),
       });
       const data = await res.json();
       if (!res.ok) {
+        if (data.code === "EMAIL_NOT_CONFIRMED") {
+          setNeedsVerification(true);
+        }
         toast.error(data.error || "Sign in failed");
+        setTurnstileResetSignal((n) => n + 1);
         return;
       }
 
       toast.success("Welcome back!");
-      const safeNext =
-        nextPath.startsWith("/") && !nextPath.startsWith("//")
-          ? nextPath
-          : "/dashboard";
-      router.push(safeNext);
+      router.push(nextPath);
       router.refresh();
     } catch {
       toast.error("Network error. Please check your connection.");
     }
   }
 
-  async function handleGoogleSignIn() {
-    if (!isSupabaseConfigured()) {
-      toast.error("Supabase is not configured yet.");
+  async function handleResendVerification() {
+    if (!emailValue?.trim()) {
+      toast.error("Enter your email address first so we can resend your link.");
       return;
     }
-    setGoogleLoading(true);
+
+    setResending(true);
     try {
-      const supabase = createClient();
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`,
-        },
+      const res = await fetch("/api/auth/resend-verification", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: emailValue.trim(),
+          turnstileToken,
+        }),
       });
-      if (error) {
-        toast.error(error.message);
-        setGoogleLoading(false);
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || "Unable to resend link right now.");
+        setTurnstileResetSignal((n) => n + 1);
+        return;
       }
+      setResendDone(data.message);
+      toast.success("Verification email check sent!");
     } catch {
-      toast.error("Unable to start Google sign-in");
-      setGoogleLoading(false);
+      toast.error("Network error. Please try again.");
+    } finally {
+      setResending(false);
     }
   }
 
   return (
-    <Card>
+    <Card className="glass-surface border-white/60 dark:border-white/15 shadow-2xl">
       <CardHeader>
         <CardTitle className="text-2xl">Sign in to your account</CardTitle>
         <CardDescription>
-          Access your wallet, instant PINs, and service orders.
+          Access your wallet, instant PINs, and cyber café orders.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -106,11 +126,43 @@ function LoginFormInner() {
         )}
         {urlError === "auth_callback_failed" && (
           <Alert variant="destructive">
-            Verification or sign-in link expired. Please try again.
+            Verification or sign-in link expired or invalid. Please sign in again or request a new link.
           </Alert>
         )}
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        {(needsVerification || resendDone) && (
+          <Alert variant={resendDone ? "info" : "warning"}>
+            <div className="space-y-2">
+              <div className="flex items-start gap-2">
+                <MailCheck className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>
+                  {resendDone ||
+                    "Your email is not verified yet. Check your inbox/spam or resend a fresh link."}
+                </span>
+              </div>
+              {!resendDone && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={handleResendVerification}
+                  disabled={resending}
+                >
+                  {resending ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <RefreshCw className="h-3.5 w-3.5" />
+                  )}
+                  Resend Verification Email
+                </Button>
+              )}
+            </div>
+          </Alert>
+        )}
+
+        <form onSubmit={handleSubmit(onSubmit)} className="relative space-y-4">
+          <HoneypotField registration={register("website")} />
+
           <div className="space-y-1.5">
             <Label htmlFor="email">Email Address</Label>
             <Input
@@ -135,9 +187,8 @@ function LoginFormInner() {
                 Forgot password?
               </Link>
             </div>
-            <Input
+            <PasswordInput
               id="password"
-              type="password"
               autoComplete="current-password"
               placeholder="••••••••"
               {...register("password")}
@@ -149,6 +200,11 @@ function LoginFormInner() {
             )}
           </div>
 
+          <TurnstileWidget
+            onVerify={setTurnstileToken}
+            resetSignal={turnstileResetSignal}
+          />
+
           <Button type="submit" className="w-full" disabled={isSubmitting}>
             {isSubmitting ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -159,27 +215,9 @@ function LoginFormInner() {
           </Button>
         </form>
 
-        <div className="relative my-2">
-          <div className="absolute inset-0 flex items-center">
-            <span className="w-full border-t border-border" />
-          </div>
-          <div className="relative flex justify-center text-xs uppercase">
-            <span className="bg-card px-2 text-muted-foreground">Or</span>
-          </div>
-        </div>
-
-        <Button
-          type="button"
-          variant="outline"
-          className="w-full"
-          onClick={handleGoogleSignIn}
-          disabled={googleLoading}
-        >
-          {googleLoading && <Loader2 className="h-4 w-4 animate-spin" />}
-          Continue with Google
-        </Button>
+        <GoogleAuthButton label="Continue with Google" nextPath={nextPath} />
       </CardContent>
-      <CardFooter className="justify-center border-t border-border pt-4">
+      <CardFooter className="flex-col gap-2 border-t border-border pt-4">
         <p className="text-sm text-muted-foreground">
           New here?{" "}
           <Link
@@ -189,6 +227,16 @@ function LoginFormInner() {
             Create an account
           </Link>
         </p>
+        {!needsVerification && !resendDone && (
+          <button
+            type="button"
+            onClick={handleResendVerification}
+            disabled={resending}
+            className="text-xs text-muted-foreground hover:text-primary hover:underline"
+          >
+            Didn&apos;t receive your verification email? Resend link
+          </button>
+        )}
       </CardFooter>
     </Card>
   );
@@ -198,7 +246,7 @@ export default function LoginPage() {
   return (
     <React.Suspense
       fallback={
-        <Card>
+        <Card className="glass-surface">
           <CardContent className="p-8 text-center text-sm text-muted-foreground">
             Loading sign-in form...
           </CardContent>
