@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import Image from "next/image";
 import { notFound } from "next/navigation";
 import {
   ArrowLeft,
@@ -13,6 +14,7 @@ import {
 import { getCurrentSessionUser } from "@/lib/auth/session";
 import { resolveServicePriceKobo } from "@/lib/pricing";
 import { getServiceBySlug } from "@/lib/services/catalogue";
+import { getServiceImage } from "@/lib/services/images";
 import { formatNaira } from "@/lib/utils/currency";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -62,6 +64,7 @@ export default async function ServiceDetailPage({
     service,
     role: session?.profile.role,
   });
+  const imgSrc = getServiceImage(service);
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
@@ -74,16 +77,29 @@ export default async function ServiceDetailPage({
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2 space-y-6">
-          <Card>
-            <CardHeader>
-              <div className="flex items-center gap-2 flex-wrap mb-2">
+          <Card className="overflow-hidden">
+            <div className="relative aspect-[16/9] w-full overflow-hidden bg-muted">
+              <Image
+                src={imgSrc}
+                alt={service.name}
+                fill
+                priority
+                sizes="(max-width: 1024px) 100vw, 66vw"
+                unoptimized={imgSrc.endsWith(".svg")}
+                className="object-cover"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/15 to-transparent" />
+              <div className="absolute bottom-4 left-5 right-5 flex items-center gap-2 flex-wrap">
                 {service.category && (
-                  <Badge variant="outline">{service.category.name}</Badge>
+                  <span className="rounded-full bg-white/85 dark:bg-black/65 backdrop-blur-md px-3 py-1 text-xs font-semibold">
+                    {service.category.name}
+                  </span>
                 )}
                 <Badge
                   variant={
                     service.fulfilment_type === "automatic" ? "success" : "accent"
                   }
+                  className="backdrop-blur-md"
                 >
                   {service.fulfilment_type === "automatic" ? (
                     <span className="inline-flex items-center gap-1">
@@ -101,6 +117,9 @@ export default async function ServiceDetailPage({
                   {service.is_available ? "Available" : "Temporarily Unavailable"}
                 </Badge>
               </div>
+            </div>
+
+            <CardHeader>
               <CardTitle className="text-2xl sm:text-3xl">
                 {service.name}
               </CardTitle>
@@ -130,7 +149,7 @@ export default async function ServiceDetailPage({
                     {service.form_schema.map((field) => (
                       <li
                         key={field.name}
-                        className="flex items-center gap-2 text-sm text-muted-foreground rounded-lg border border-border px-3 py-2"
+                        className="flex items-center gap-2 text-sm text-muted-foreground rounded-xl border border-border bg-white/50 dark:bg-black/20 px-3 py-2.5"
                       >
                         <CheckCircle2 className="h-4 w-4 text-primary shrink-0" />
                         <span>
@@ -150,7 +169,7 @@ export default async function ServiceDetailPage({
                     {service.required_documents.map((doc) => (
                       <li
                         key={doc.key}
-                        className="flex items-center gap-2 text-sm text-muted-foreground rounded-lg border border-border px-3 py-2"
+                        className="flex items-center gap-2 text-sm text-muted-foreground rounded-xl border border-border bg-white/50 dark:bg-black/20 px-3 py-2.5"
                       >
                         <FileUp className="h-4 w-4 text-accent shrink-0" />
                         <span>

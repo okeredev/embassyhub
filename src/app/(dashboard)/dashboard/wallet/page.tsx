@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { ArrowDownLeft, ArrowUpRight, Wallet } from "lucide-react";
 import { requireAuth } from "@/lib/auth/session";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -47,21 +48,28 @@ export default async function WalletPage({
 
   return (
     <div className="space-y-6">
-      <Card className="bg-gradient-to-r from-emerald-900 to-emerald-800 text-white border-0">
-        <CardHeader className="pb-2">
-          <CardTitle className="text-sm font-medium text-emerald-100 flex items-center gap-2">
-            <Wallet className="h-4 w-4" /> Available Wallet Balance
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="text-3xl sm:text-4xl font-extrabold">
+      <div className="relative overflow-hidden rounded-3xl border border-white/25 bg-[#042a1e] text-white shadow-xl p-6 sm:p-8">
+        <Image
+          src="/images/dashboard-wallet.jpg"
+          alt="Wallet Balance Backdrop"
+          fill
+          priority
+          sizes="100vw"
+          className="object-cover opacity-75"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-emerald-950/90 via-emerald-950/70 to-emerald-900/45" />
+        <div className="relative space-y-1.5">
+          <div className="text-sm font-medium text-emerald-100 flex items-center gap-2">
+            <Wallet className="h-4 w-4 text-amber-400" /> Available Wallet Balance
+          </div>
+          <div className="text-3xl sm:text-4xl font-extrabold tracking-tight">
             {formatNaira(session.walletBalanceKobo, { showDecimals: true })}
           </div>
-          <p className="text-xs text-emerald-100/80 mt-1">
+          <p className="text-xs text-emerald-100/80">
             Protected by immutable double-entry wallet ledger
           </p>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
       <WalletFundingPanel
         paystackConfig={paystackConfig}

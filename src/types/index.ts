@@ -116,6 +116,7 @@ export interface ServiceRecord {
   allow_manual_fallback: boolean;
   vtu_provider_code: string | null;
   vtu_service_type: string | null;
+  image_url: string | null;
   form_schema: ServiceFieldSchema[];
   required_documents: RequiredDocumentSpec[];
   estimated_time: string;

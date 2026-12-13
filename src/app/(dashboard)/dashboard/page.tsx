@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import {
   ArrowRight,
   Award,
@@ -6,10 +7,14 @@ import {
   Package,
   Plus,
   ShoppingBag,
+  Sparkles,
   Wallet,
 } from "lucide-react";
 import { requireAuth } from "@/lib/auth/session";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getCatalogueData } from "@/lib/services/catalogue";
+import { getServiceImage } from "@/lib/services/images";
+import { resolveServicePriceKobo } from "@/lib/pricing";
 import { formatNaira } from "@/lib/utils/currency";
 import { MarkNotificationsReadButton } from "@/components/dashboard/mark-notifications-read";
 import { Badge } from "@/components/ui/badge";
@@ -28,6 +33,7 @@ export default async function DashboardOverviewPage() {
     { data: notifications },
     { count: totalOrders },
     { count: activeOrders },
+    { services },
   ] = await Promise.all([
     supabase
       .from("orders")
@@ -57,62 +63,70 @@ export default async function DashboardOverviewPage() {
       .select("id", { count: "exact", head: true })
       .eq("user_id", session.userId)
       .in("status", ["submitted", "processing"]),
+    getCatalogueData(),
   ]);
 
   const unreadCount = (notifications || []).filter((n) => !n.is_read).length;
+  const quickServices = services.filter((s) => s.is_available).slice(0, 4);
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold">
-            Welcome back, {session.profile.full_name || "Customer"}
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            {session.profile.role === "agent"
-              ? "Agent wholesale discounts are active across your account."
-              : "Manage your wallet, orders, and saved utility beneficiaries."}
-          </p>
-        </div>
-        <div className="flex gap-2 flex-wrap">
-          <Button variant="outline" asChild>
-            <Link href="/dashboard/wallet">
-              <Plus className="h-4 w-4" /> Fund Wallet
-            </Link>
-          </Button>
-          <Button asChild>
-            <Link href="/services">
-              <ShoppingBag className="h-4 w-4" /> Buy Service
-            </Link>
-          </Button>
+      {/* Visual Glassmorphic Wallet Hero Banner */}
+      <div className="relative overflow-hidden rounded-3xl border border-white/25 bg-[#042a1e] text-white shadow-xl">
+        <Image
+          src="/images/dashboard-wallet.jpg"
+          alt="EmbassyHub Wallet Background"
+          fill
+          priority
+          sizes="100vw"
+          className="object-cover opacity-75"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-emerald-950/90 via-emerald-950/70 to-emerald-900/45" />
+
+        <div className="relative p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-2 rounded-full bg-white/10 backdrop-blur-md border border-white/20 px-3 py-1 text-xs font-medium text-emerald-100">
+              <Sparkles className="h-3.5 w-3.5 text-amber-400" />
+              Welcome back, {session.profile.full_name || "Customer"}
+            </div>
+            <div className="text-xs uppercase tracking-wider text-emerald-200/80 pt-1">
+              Available Wallet Balance
+            </div>
+            <div className="text-3xl sm:text-4xl font-extrabold tracking-tight">
+              {formatNaira(session.walletBalanceKobo, { showDecimals: true })}
+            </div>
+            <p className="text-xs sm:text-sm text-emerald-100/80">
+              {session.profile.role === "agent"
+                ? "Agent wholesale discounts are active on every purchase."
+                : "Fund once via Paystack or transfer to pay across all 50+ services."}
+            </p>
+          </div>
+
+          <div className="glass-dark rounded-2xl p-4 flex flex-col sm:flex-row gap-3 shrink-0">
+            <Button variant="accent" asChild>
+              <Link href="/dashboard/wallet">
+                <Plus className="h-4 w-4" /> Fund Wallet
+              </Link>
+            </Button>
+            <Button
+              variant="outline"
+              className="bg-white/10 border-white/25 text-white hover:bg-white/20"
+              asChild
+            >
+              <Link href="/services">
+                <ShoppingBag className="h-4 w-4" /> Order Service
+              </Link>
+            </Button>
+          </div>
         </div>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="bg-primary text-primary-foreground border-0">
-          <CardHeader className="pb-2">
-            <CardDescription className="text-emerald-100 flex items-center gap-1.5">
-              <Wallet className="h-4 w-4" /> Wallet Balance
-            </CardDescription>
-            <CardTitle className="text-2xl font-extrabold">
-              {formatNaira(session.walletBalanceKobo)}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Link
-              href="/dashboard/wallet"
-              className="text-xs font-semibold underline underline-offset-4"
-            >
-              Add Funds →
-            </Link>
-          </CardContent>
-        </Card>
-
+      {/* KPI Tiles */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Card>
           <CardHeader className="pb-2">
             <CardDescription className="flex items-center gap-1.5">
-              <Package className="h-4 w-4" /> Total Orders
+              <Package className="h-4 w-4 text-primary" /> Total Orders
             </CardDescription>
             <CardTitle className="text-2xl font-extrabold">
               {totalOrders ?? 0}
@@ -123,21 +137,23 @@ export default async function DashboardOverviewPage() {
               href="/dashboard/orders"
               className="text-xs text-primary font-semibold hover:underline"
             >
-              View History →
+              View Order History →
             </Link>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="pb-2">
-            <CardDescription>Active / Pending Jobs</CardDescription>
+            <CardDescription className="flex items-center gap-1.5">
+              <Wallet className="h-4 w-4 text-accent" /> Active / Pending Jobs
+            </CardDescription>
             <CardTitle className="text-2xl font-extrabold">
               {activeOrders ?? 0}
             </CardTitle>
           </CardHeader>
           <CardContent>
             <span className="text-xs text-muted-foreground">
-              Manual or processing orders
+              In queue or processing
             </span>
           </CardContent>
         </Card>
@@ -145,7 +161,7 @@ export default async function DashboardOverviewPage() {
         <Card>
           <CardHeader className="pb-2">
             <CardDescription className="flex items-center gap-1.5">
-              <Award className="h-4 w-4" /> Account Tier
+              <Award className="h-4 w-4 text-primary" /> Account Tier
             </CardDescription>
             <CardTitle className="text-2xl font-extrabold capitalize">
               {session.profile.role}
@@ -157,11 +173,65 @@ export default async function DashboardOverviewPage() {
               className="text-xs text-primary font-semibold hover:underline"
             >
               {session.profile.role === "customer"
-                ? "Upgrade to Agent →"
-                : "View Agent Benefits →"}
+                ? "Apply for Agent Discounts →"
+                : "Manage Agent Tier →"}
             </Link>
           </CardContent>
         </Card>
+      </div>
+
+      {/* Visual Quick-Launch Services Strip */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-bold">Quick Order Services</h2>
+          <Link
+            href="/services"
+            className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1"
+          >
+            All Services <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {quickServices.map((svc) => {
+            const img = getServiceImage(svc);
+            const price = resolveServicePriceKobo({
+              service: svc,
+              role: session.profile.role,
+            });
+            return (
+              <Link
+                key={svc.id}
+                href={`/dashboard/orders/new?service=${svc.slug}`}
+                className="group"
+              >
+                <Card className="overflow-hidden h-full transition-all duration-300 group-hover:-translate-y-0.5 group-hover:shadow-lg">
+                  <div className="relative aspect-[16/10] w-full overflow-hidden bg-muted">
+                    <Image
+                      src={img}
+                      alt={svc.name}
+                      fill
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                      unoptimized={img.endsWith(".svg")}
+                      className="object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
+                    <span className="absolute bottom-2 left-2.5 rounded-full bg-white/85 dark:bg-black/70 backdrop-blur-md px-2.5 py-0.5 text-xs font-bold text-primary">
+                      {formatNaira(price.unitPriceKobo)}
+                    </span>
+                  </div>
+                  <CardContent className="p-3.5">
+                    <div className="text-sm font-semibold line-clamp-1 group-hover:text-primary">
+                      {svc.name}
+                    </div>
+                    <div className="text-[11px] text-muted-foreground mt-0.5">
+                      {svc.estimated_time}
+                    </div>
+                  </CardContent>
+                </Card>
+              </Link>
+            );
+          })}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -182,7 +252,7 @@ export default async function DashboardOverviewPage() {
           <CardContent className="space-y-3">
             {!orders?.length ? (
               <p className="text-sm text-muted-foreground py-4">
-                No orders yet. Pick a service to begin!
+                No orders yet. Pick a service above to begin!
               </p>
             ) : (
               orders.map((ord) => {
@@ -191,7 +261,7 @@ export default async function DashboardOverviewPage() {
                   <Link
                     key={ord.id}
                     href={`/dashboard/orders/${ord.id}`}
-                    className="flex items-center justify-between rounded-xl border border-border p-3 hover:bg-muted/50"
+                    className="flex items-center justify-between rounded-xl border border-border bg-white/40 dark:bg-black/20 p-3 hover:bg-muted/50"
                   >
                     <div>
                       <div className="text-sm font-semibold">
@@ -238,7 +308,9 @@ export default async function DashboardOverviewPage() {
                 <div
                   key={n.id}
                   className={`rounded-xl border p-3 text-sm ${
-                    n.is_read ? "border-border" : "border-primary/40 bg-secondary/40"
+                    n.is_read
+                      ? "border-border bg-white/30 dark:bg-black/15"
+                      : "border-primary/40 bg-secondary/50"
                   }`}
                 >
                   <div className="font-semibold">{n.title}</div>

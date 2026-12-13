@@ -31,7 +31,7 @@ export function Navbar({ brandName, user }: NavbarProps) {
   const [open, setOpen] = React.useState(false);
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-border bg-card/95 backdrop-blur-xs">
+    <header className="sticky top-0 z-40 w-full border-b border-white/60 dark:border-white/10 bg-white/75 dark:bg-card/75 backdrop-blur-xl shadow-[0_4px_24px_-8px_rgba(6,95,70,0.08)]">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         <div className="flex items-center gap-6">
           <Link href="/" className="flex items-center gap-2.5 font-bold text-lg">

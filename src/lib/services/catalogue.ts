@@ -36,6 +36,7 @@ function mapServiceRow(
     allow_manual_fallback: Boolean(row.allow_manual_fallback),
     vtu_provider_code: (row.vtu_provider_code as string | null) ?? null,
     vtu_service_type: (row.vtu_service_type as string | null) ?? null,
+    image_url: (row.image_url as string | null) ?? null,
     form_schema: Array.isArray(row.form_schema)
       ? (row.form_schema as ServiceFieldSchema[])
       : [],

@@ -44,6 +44,7 @@ export interface Database {
         slug: string;
         description: string | null;
         icon: string | null;
+        image_url: string | null;
         sort_order: number;
         is_active: boolean;
         created_at: string;
@@ -64,6 +65,7 @@ export interface Database {
         allow_manual_fallback: boolean;
         vtu_provider_code: string | null;
         vtu_service_type: string | null;
+        image_url: string | null;
         form_schema: Json;
         required_documents: Json;
         estimated_time: string;

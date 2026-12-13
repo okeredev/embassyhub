@@ -10,6 +10,7 @@ export interface CategoryRecord {
   slug: string;
   description: string | null;
   icon: string | null;
+  image_url: string | null;
   sort_order: number;
   is_active: boolean;
 }
@@ -39,6 +40,7 @@ export const FALLBACK_CATEGORIES: CategoryRecord[] = [
     description:
       "Instant WAEC, NECO, NABTEB, NBAIS result checker PINs and WAEC GCE cards.",
     icon: "GraduationCap",
+    image_url: "/images/svc-exam-pins.jpg",
     sort_order: 1,
     is_active: true,
   },
@@ -49,6 +51,7 @@ export const FALLBACK_CATEGORIES: CategoryRecord[] = [
     description:
       "JAMB e-PINs, O-Level upload, change of course/institution, printing, and regularisation.",
     icon: "BookOpenCheck",
+    image_url: "/images/svc-jamb.jpg",
     sort_order: 2,
     is_active: true,
   },
@@ -59,6 +62,7 @@ export const FALLBACK_CATEGORIES: CategoryRecord[] = [
     description:
       "Business name, Ltd company, NGO registration and annual returns.",
     icon: "Building2",
+    image_url: "/images/svc-cac.jpg",
     sort_order: 3,
     is_active: true,
   },
@@ -69,6 +73,7 @@ export const FALLBACK_CATEGORIES: CategoryRecord[] = [
     description:
       "NIN registration, modifications, premium slip printing, validation and BVN retrieval.",
     icon: "IdCard",
+    image_url: "/images/svc-nimc.jpg",
     sort_order: 4,
     is_active: true,
   },
@@ -79,6 +84,7 @@ export const FALLBACK_CATEGORIES: CategoryRecord[] = [
     description:
       "TIN registration, international passport assistance, NYSC registration and call-up letter.",
     icon: "Landmark",
+    image_url: "/images/svc-government.jpg",
     sort_order: 5,
     is_active: true,
   },
@@ -89,6 +95,7 @@ export const FALLBACK_CATEGORIES: CategoryRecord[] = [
     description:
       "Post-UTME forms, university/polytechnic applications, school fees and digital certificates.",
     icon: "School",
+    image_url: "/images/svc-admissions.jpg",
     sort_order: 6,
     is_active: true,
   },
@@ -99,6 +106,7 @@ export const FALLBACK_CATEGORIES: CategoryRecord[] = [
     description:
       "Instant airtime, data bundles, electricity tokens and Cable TV subscriptions.",
     icon: "Smartphone",
+    image_url: "/images/svc-telecom.jpg",
     sort_order: 7,
     is_active: true,
   },
@@ -109,6 +117,7 @@ export const FALLBACK_CATEGORIES: CategoryRecord[] = [
     description:
       "Professional document typing, printing and ATS-ready CV writing.",
     icon: "FileText",
+    image_url: "/images/svc-office.svg",
     sort_order: 8,
     is_active: true,
   },
@@ -151,6 +160,7 @@ export const FALLBACK_SERVICES: ServiceRecord[] = [
       allow_manual_fallback: true,
       vtu_provider_code: "waec",
       vtu_service_type: "exam_pin",
+      image_url: "/images/svc-exam-pins.jpg",
       form_schema: [
         {
           name: "candidate_name",
@@ -179,11 +189,12 @@ export const FALLBACK_SERVICES: ServiceRecord[] = [
       agent_price_kobo: 125000,
       cost_price_kobo: 115000,
       is_available: true,
-      is_featured: true,
+      is_featured: false,
       fulfilment_type: "automatic",
       allow_manual_fallback: true,
       vtu_provider_code: "neco",
       vtu_service_type: "exam_pin",
+      image_url: "/images/svc-exam-pins.jpg",
       form_schema: [],
       required_documents: [],
       estimated_time: "Instant",
@@ -208,6 +219,7 @@ export const FALLBACK_SERVICES: ServiceRecord[] = [
       allow_manual_fallback: true,
       vtu_provider_code: "jamb-utme-no-mock",
       vtu_service_type: "jamb_pin",
+      image_url: "/images/svc-jamb-pin.jpg",
       form_schema: [
         {
           name: "profile_code",
@@ -248,6 +260,7 @@ export const FALLBACK_SERVICES: ServiceRecord[] = [
       allow_manual_fallback: false,
       vtu_provider_code: null,
       vtu_service_type: null,
+      image_url: "/images/svc-jamb.jpg",
       form_schema: [
         {
           name: "reg_number",
@@ -292,6 +305,7 @@ export const FALLBACK_SERVICES: ServiceRecord[] = [
       allow_manual_fallback: false,
       vtu_provider_code: null,
       vtu_service_type: null,
+      image_url: "/images/svc-cac.jpg",
       form_schema: [
         {
           name: "proposed_name_1",
@@ -333,6 +347,7 @@ export const FALLBACK_SERVICES: ServiceRecord[] = [
       allow_manual_fallback: false,
       vtu_provider_code: null,
       vtu_service_type: null,
+      image_url: "/images/svc-nimc.jpg",
       form_schema: [
         {
           name: "nin",
@@ -347,6 +362,73 @@ export const FALLBACK_SERVICES: ServiceRecord[] = [
       category: FALLBACK_CATEGORIES[3],
     },
     5
+  ),
+  makeFallbackService(
+    {
+      category_id: "cat-gov",
+      name: "International Passport & NYSC Assistance",
+      slug: "international-passport-assistance",
+      short_description:
+        "NIS Passport online application, NIN alignment & capture scheduling.",
+      description:
+        "Accurate filling of NIS Passport forms, NIN alignment verification, and capture appointment scheduling.",
+      customer_price_kobo: 1000000,
+      agent_price_kobo: 850000,
+      cost_price_kobo: 500000,
+      is_available: true,
+      is_featured: false,
+      fulfilment_type: "manual",
+      allow_manual_fallback: false,
+      vtu_provider_code: null,
+      vtu_service_type: null,
+      image_url: "/images/svc-government.jpg",
+      form_schema: [
+        {
+          name: "nin",
+          label: "11-Digit NIN",
+          type: "text",
+          required: true,
+          pattern: "^[0-9]{11}$",
+        },
+      ],
+      required_documents: [],
+      estimated_time: "2 - 6 hours",
+      category: FALLBACK_CATEGORIES[4],
+    },
+    6
+  ),
+  makeFallbackService(
+    {
+      category_id: "cat-adm",
+      name: "Post-UTME Forms (All Institutions)",
+      slug: "post-utme-forms",
+      short_description:
+        "University & Polytechnic Post-UTME screening form registration.",
+      description:
+        "Complete registration for UNILAG, UNIPORT, UNN, UI, OAU, ABU, LASU, FUTO, RSUST, and all Nigerian institutions.",
+      customer_price_kobo: 350000,
+      agent_price_kobo: 280000,
+      cost_price_kobo: 200000,
+      is_available: true,
+      is_featured: false,
+      fulfilment_type: "manual",
+      allow_manual_fallback: false,
+      vtu_provider_code: null,
+      vtu_service_type: null,
+      image_url: "/images/svc-admissions.jpg",
+      form_schema: [
+        {
+          name: "institution",
+          label: "Target Institution",
+          type: "text",
+          required: true,
+        },
+      ],
+      required_documents: [],
+      estimated_time: "1 - 3 hours",
+      category: FALLBACK_CATEGORIES[5],
+    },
+    7
   ),
   makeFallbackService(
     {
@@ -366,6 +448,7 @@ export const FALLBACK_SERVICES: ServiceRecord[] = [
       allow_manual_fallback: false,
       vtu_provider_code: "data",
       vtu_service_type: "data",
+      image_url: "/images/svc-telecom.jpg",
       form_schema: [
         {
           name: "network",
@@ -391,7 +474,7 @@ export const FALLBACK_SERVICES: ServiceRecord[] = [
       estimated_time: "Instant",
       category: FALLBACK_CATEGORIES[6],
     },
-    6
+    8
   ),
   makeFallbackService(
     {
@@ -406,11 +489,12 @@ export const FALLBACK_SERVICES: ServiceRecord[] = [
       agent_price_kobo: 98500,
       cost_price_kobo: 97500,
       is_available: true,
-      is_featured: true,
+      is_featured: false,
       fulfilment_type: "automatic",
       allow_manual_fallback: false,
       vtu_provider_code: "electricity",
       vtu_service_type: "electricity",
+      image_url: "/images/svc-bills.jpg",
       form_schema: [
         {
           name: "disco",
@@ -448,6 +532,39 @@ export const FALLBACK_SERVICES: ServiceRecord[] = [
       estimated_time: "Instant",
       category: FALLBACK_CATEGORIES[6],
     },
-    7
+    9
+  ),
+  makeFallbackService(
+    {
+      category_id: "cat-office",
+      name: "Professional CV / Resume Writing",
+      slug: "cv-writing",
+      short_description:
+        "ATS-friendly Nigerian & international CV + Cover Letter crafted by experts.",
+      description:
+        "Stand out to employers and scholarship boards with a tailored, modern, ATS-optimized CV delivered in editable Word and PDF formats.",
+      customer_price_kobo: 500000,
+      agent_price_kobo: 400000,
+      cost_price_kobo: 200000,
+      is_available: true,
+      is_featured: false,
+      fulfilment_type: "manual",
+      allow_manual_fallback: false,
+      vtu_provider_code: null,
+      vtu_service_type: null,
+      image_url: "/images/svc-office.svg",
+      form_schema: [
+        {
+          name: "target_role",
+          label: "Target Job Role",
+          type: "text",
+          required: true,
+        },
+      ],
+      required_documents: [],
+      estimated_time: "12 - 24 hours",
+      category: FALLBACK_CATEGORIES[7],
+    },
+    10
   ),
 ];

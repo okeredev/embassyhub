@@ -52,6 +52,7 @@ export function ServicesManager({
   const [allowFallback, setAllowFallback] = React.useState(false);
   const [vtuCode, setVtuCode] = React.useState("");
   const [vtuType, setVtuType] = React.useState("");
+  const [imageUrl, setImageUrl] = React.useState("");
   const [estimatedTime, setEstimatedTime] = React.useState("15 - 30 mins");
   const [fields, setFields] = React.useState<ServiceFieldSchema[]>([]);
   const [docs, setDocs] = React.useState<RequiredDocumentSpec[]>([]);
@@ -72,6 +73,7 @@ export function ServicesManager({
     setAllowFallback(false);
     setVtuCode("");
     setVtuType("");
+    setImageUrl("");
     setEstimatedTime("15 - 30 mins");
     setFields([]);
     setDocs([]);
@@ -94,6 +96,7 @@ export function ServicesManager({
     setAllowFallback(svc.allow_manual_fallback);
     setVtuCode(svc.vtu_provider_code || "");
     setVtuType(svc.vtu_service_type || "");
+    setImageUrl(svc.image_url || "");
     setEstimatedTime(svc.estimated_time);
     setFields(svc.form_schema || []);
     setDocs(svc.required_documents || []);
@@ -123,6 +126,7 @@ export function ServicesManager({
           allow_manual_fallback: allowFallback,
           vtu_provider_code: vtuCode || null,
           vtu_service_type: vtuType || null,
+          image_url: imageUrl || null,
           estimated_time: estimatedTime,
           form_schema: fields,
           required_documents: docs,
@@ -321,6 +325,15 @@ export function ServicesManager({
                   required
                 />
               </div>
+            </div>
+
+            <div className="space-y-1">
+              <Label>Image Path / URL (Optional)</Label>
+              <Input
+                placeholder="/images/svc-exam-pins.jpg"
+                value={imageUrl}
+                onChange={(e) => setImageUrl(e.target.value)}
+              />
             </div>
 
             {fulfilmentType === "automatic" && (

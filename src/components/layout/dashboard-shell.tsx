@@ -65,7 +65,7 @@ export function DashboardShell({
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
-      <header className="sticky top-0 z-40 border-b border-border bg-card">
+      <header className="sticky top-0 z-40 border-b border-white/60 dark:border-white/10 bg-white/75 dark:bg-card/75 backdrop-blur-xl shadow-[0_4px_24px_-8px_rgba(6,95,70,0.08)]">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3">
             <Button
