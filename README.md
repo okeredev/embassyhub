@@ -56,6 +56,7 @@ Run the SQL files in order against your Supabase Postgres database (via Supabase
 7. `supabase/migrations/0007_storage_buckets.sql`
 8. `supabase/seed.sql`
 9. `supabase/migrations/0008_service_images.sql`
+10. `supabase/migrations/0009_bvn_and_digital_certs.sql`
 
 ### 5. Create Your First Admin Account
 1. Register a user normally via `/register`.

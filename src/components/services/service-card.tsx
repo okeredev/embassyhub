@@ -28,7 +28,7 @@ export function ServiceCard({
   const imgSrc = getServiceImage(service);
 
   return (
-    <Card className="group flex flex-col justify-between overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:shadow-xl">
+    <Card className="group flex flex-col justify-between overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl">
       <Link
         href={`/services/${service.slug}`}
         className="relative aspect-[16/10] w-full overflow-hidden bg-muted block"
@@ -39,11 +39,14 @@ export function ServiceCard({
           fill
           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
           unoptimized={imgSrc.endsWith(".svg")}
-          className="object-cover transition-transform duration-500 group-hover:scale-105"
+          className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/10 to-transparent" />
-        <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2 flex-wrap">
-          <span className="inline-flex items-center gap-1 rounded-full bg-white/80 dark:bg-black/65 backdrop-blur-md px-2.5 py-1 text-[11px] font-semibold text-foreground border border-white/50 shadow-xs">
+        <div className="pointer-events-none absolute inset-0 mirror-reflection" />
+      </Link>
+
+      <CardHeader className="pb-2 pt-4 space-y-2">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <span className="inline-flex items-center gap-1 rounded-full bg-secondary/90 px-2.5 py-0.5 text-[11px] font-semibold text-secondary-foreground">
             {service.fulfilment_type === "automatic" ? (
               <>
                 <Zap className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
@@ -52,36 +55,31 @@ export function ServiceCard({
             ) : (
               <>
                 <UserCheck className="h-3 w-3 text-amber-600 dark:text-amber-400" />
-                Staff Assisted
+                Staff / API
               </>
             )}
           </span>
-          <Badge
-            variant={service.is_available ? "success" : "destructive"}
-            className="backdrop-blur-md shadow-xs"
-          >
+          <Badge variant={service.is_available ? "success" : "destructive"}>
             {service.is_available ? "Available" : "Unavailable"}
           </Badge>
         </div>
 
-        {service.category && (
-          <div className="absolute bottom-2.5 left-3">
-            <span className="inline-block rounded-full bg-black/45 backdrop-blur-md px-2.5 py-0.5 text-[11px] font-medium text-white border border-white/20">
-              {service.category.name}
-            </span>
-          </div>
-        )}
-      </Link>
-
-      <CardHeader className="pb-2 pt-4">
         <CardTitle className="text-base sm:text-lg leading-snug">
-          <Link href={`/services/${service.slug}`} className="hover:text-primary transition-colors">
+          <Link
+            href={`/services/${service.slug}`}
+            className="hover:text-primary transition-colors"
+          >
             {service.name}
           </Link>
         </CardTitle>
+        {service.category && (
+          <p className="text-xs font-medium text-primary">
+            {service.category.name}
+          </p>
+        )}
       </CardHeader>
 
-      <CardContent className="pb-4 space-y-2.5">
+      <CardContent className="pb-4 space-y-2">
         <p className="text-sm text-muted-foreground line-clamp-2">
           {service.short_description}
         </p>
@@ -92,7 +90,7 @@ export function ServiceCard({
         </div>
       </CardContent>
 
-      <CardFooter className="border-t border-border/70 pt-3.5 flex items-center justify-between gap-3 bg-white/40 dark:bg-black/15">
+      <CardFooter className="border-t border-border/70 pt-3.5 flex items-center justify-between gap-3 bg-white/45 dark:bg-black/20">
         <div>
           <div className="text-lg font-bold text-foreground">
             {formatNaira(pricing.unitPriceKobo)}

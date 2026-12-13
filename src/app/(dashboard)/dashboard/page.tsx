@@ -67,21 +67,14 @@ export default async function DashboardOverviewPage() {
   ]);
 
   const unreadCount = (notifications || []).filter((n) => !n.is_read).length;
-  const quickServices = services.filter((s) => s.is_available).slice(0, 4);
+  const quickServices = services.filter((s) => s.is_available).slice(0, 6);
 
   return (
     <div className="space-y-6">
-      {/* Visual Glassmorphic Wallet Hero Banner */}
-      <div className="relative overflow-hidden rounded-3xl border border-white/25 bg-[#042a1e] text-white shadow-xl">
-        <Image
-          src="/images/dashboard-wallet.jpg"
-          alt="EmbassyHub Wallet Background"
-          fill
-          priority
-          sizes="100vw"
-          className="object-cover opacity-75"
-        />
-        <div className="absolute inset-0 bg-gradient-to-r from-emerald-950/90 via-emerald-950/70 to-emerald-900/45" />
+      {/* Mirror-Glass Wallet Hero Card */}
+      <div className="relative overflow-hidden rounded-3xl border border-white/25 bg-gradient-to-br from-[#022017] via-[#064e3b] to-[#0a3629] text-white shadow-2xl">
+        <div className="pointer-events-none absolute inset-0 mirror-reflection" />
+        <div className="pointer-events-none absolute -top-20 right-10 h-56 w-56 rounded-full bg-amber-400/20 blur-3xl" />
 
         <div className="relative p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-2">
@@ -98,7 +91,7 @@ export default async function DashboardOverviewPage() {
             <p className="text-xs sm:text-sm text-emerald-100/80">
               {session.profile.role === "agent"
                 ? "Agent wholesale discounts are active on every purchase."
-                : "Fund once via Paystack or transfer to pay across all 50+ services."}
+                : "Fund once via Paystack or bank transfer to order across all 50+ services."}
             </p>
           </div>
 
@@ -180,7 +173,7 @@ export default async function DashboardOverviewPage() {
         </Card>
       </div>
 
-      {/* Visual Quick-Launch Services Strip */}
+      {/* Quick-Launch Service Cards with Respective Service Artwork */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold">Quick Order Services</h2>
@@ -191,7 +184,7 @@ export default async function DashboardOverviewPage() {
             All Services <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {quickServices.map((svc) => {
             const img = getServiceImage(svc);
             const price = resolveServicePriceKobo({
@@ -204,28 +197,30 @@ export default async function DashboardOverviewPage() {
                 href={`/dashboard/orders/new?service=${svc.slug}`}
                 className="group"
               >
-                <Card className="overflow-hidden h-full transition-all duration-300 group-hover:-translate-y-0.5 group-hover:shadow-lg">
+                <Card className="overflow-hidden h-full transition-all duration-300 group-hover:-translate-y-0.5 group-hover:shadow-xl">
                   <div className="relative aspect-[16/10] w-full overflow-hidden bg-muted">
                     <Image
                       src={img}
                       alt={svc.name}
                       fill
-                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
-                      unoptimized={img.endsWith(".svg")}
-                      className="object-cover transition-transform duration-500 group-hover:scale-105"
+                      unoptimized
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                      className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
-                    <span className="absolute bottom-2 left-2.5 rounded-full bg-white/85 dark:bg-black/70 backdrop-blur-md px-2.5 py-0.5 text-xs font-bold text-primary">
+                    <div className="pointer-events-none absolute inset-0 mirror-reflection" />
+                  </div>
+                  <CardContent className="p-3.5 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold truncate group-hover:text-primary">
+                        {svc.name}
+                      </div>
+                      <div className="text-[11px] text-muted-foreground">
+                        {svc.estimated_time}
+                      </div>
+                    </div>
+                    <span className="shrink-0 rounded-full bg-secondary px-2.5 py-1 text-xs font-bold text-primary">
                       {formatNaira(price.unitPriceKobo)}
                     </span>
-                  </div>
-                  <CardContent className="p-3.5">
-                    <div className="text-sm font-semibold line-clamp-1 group-hover:text-primary">
-                      {svc.name}
-                    </div>
-                    <div className="text-[11px] text-muted-foreground mt-0.5">
-                      {svc.estimated_time}
-                    </div>
                   </CardContent>
                 </Card>
               </Link>
@@ -235,7 +230,6 @@ export default async function DashboardOverviewPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {/* Recent Orders */}
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
             <div>
@@ -286,7 +280,6 @@ export default async function DashboardOverviewPage() {
           </CardContent>
         </Card>
 
-        {/* Notifications */}
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
             <div>
@@ -322,7 +315,6 @@ export default async function DashboardOverviewPage() {
         </Card>
       </div>
 
-      {/* Recent Wallet Activity */}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle>Recent Wallet Transactions</CardTitle>

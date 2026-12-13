@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" fill="none">
+  <defs>
+    <linearGradient id="bg_jamb-olevel-result-screenshot" x1="0" y1="0" x2="800" y2="500" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#052e16"/>
+      <stop offset="100%" stop-color="#166534"/>
+    </linearGradient>
+    <linearGradient id="glass_jamb-olevel-result-screenshot" x1="30" y1="30" x2="770" y2="470" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.22"/>
+      <stop offset="50%" stop-color="#ffffff" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.14"/>
+    </linearGradient>
+    <linearGradient id="sheen_jamb-olevel-result-screenshot" x1="0" y1="0" x2="500" y2="500" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.30"/>
+      <stop offset="45%" stop-color="#ffffff" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="800" height="500" fill="url(#bg_jamb-olevel-result-screenshot)"/>
+  <circle cx="710" cy="80" r="190" fill="#f59e0b" fill-opacity="0.18"/>
+  <circle cx="90" cy="450" r="170" fill="#ffffff" fill-opacity="0.08"/>
+
+  <rect x="28" y="28" width="744" height="444" rx="28" fill="url(#glass_jamb-olevel-result-screenshot)" stroke="#ffffff" stroke-opacity="0.36" stroke-width="1.5"/>
+  <path d="M28 56 C28 40 40 28 56 28 H490 L260 472 H56 C40 472 28 460 28 444 V56 Z" fill="url(#sheen_jamb-olevel-result-screenshot)"/>
+
+  <rect x="56" y="56" width="120" height="34" rx="17" fill="#dcfce7"/>
+  <text x="72" y="78" font-family="Inter, system-ui, sans-serif" font-size="13" font-weight="800" letter-spacing="0.8" fill="#166534">JAMB</text>
+
+  <rect x="578" y="56" width="164" height="34" rx="17" fill="rgba(255,255,255,0.14)" stroke="rgba(255,255,255,0.3)" stroke-width="1"/>
+  <text x="660" y="78" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="700" fill="#ffffff">STAFF / API</text>
+
+  <text x="56" y="174" font-family="Inter, system-ui, sans-serif" font-size="38" font-weight="800" fill="#ffffff" letter-spacing="-0.8">O'Level Result</text>
+  <text x="56" y="222" font-family="Inter, system-ui, sans-serif" font-size="36" font-weight="800" fill="#f59e0b" letter-spacing="-0.6">Screenshot</text>
+
+  <text x="56" y="272" font-family="Inter, system-ui, sans-serif" font-size="19" font-weight="500" fill="rgba(255,255,255,0.88)">Proof of Uploaded Grades on JAMB CAPS</text>
+
+  <rect x="56" y="300" width="298.5" height="38" rx="12" fill="rgba(0,0,0,0.28)" stroke="#f59e0b" stroke-opacity="0.5" stroke-width="1"/>
+  <text x="74" y="325" font-family="Inter, system-ui, sans-serif" font-size="15" font-weight="700" fill="#f59e0b">Screening Clearance Proof</text>
+
+  
+  <g transform="translate(612, 162)">
+    <circle cx="72" cy="72" r="70" fill="rgba(255,255,255,0.10)" stroke="#f59e0b" stroke-opacity="0.7" stroke-width="2.5"/>
+    <circle cx="72" cy="72" r="56" fill="rgba(255,255,255,0.08)" stroke="#ffffff" stroke-opacity="0.35" stroke-width="1.5" stroke-dasharray="6 4"/>
+    <text x="72" y="79" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="26" font-weight="900" letter-spacing="1" fill="#ffffff">JAMB</text>
+  </g>
+  
+  
+
+  <line x1="56" y1="426" x2="744" y2="426" stroke="#ffffff" stroke-opacity="0.16"/>
+  <text x="56" y="452" font-family="Inter, system-ui, sans-serif" font-size="13" font-weight="600" fill="rgba(255,255,255,0.72)">EmbassyHub · Verified Digital Services &amp; API</text>
+  <text x="744" y="452" text-anchor="end" font-family="Inter, system-ui, sans-serif" font-size="13" font-weight="700" fill="#f59e0b">₦ Naira Wallet</text>
+</svg>

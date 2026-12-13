@@ -330,7 +330,7 @@ export function ServicesManager({
             <div className="space-y-1">
               <Label>Image Path / URL (Optional)</Label>
               <Input
-                placeholder="/images/svc-exam-pins.jpg"
+                placeholder="/images/cards/waec-result-checker-pin.svg"
                 value={imageUrl}
                 onChange={(e) => setImageUrl(e.target.value)}
               />

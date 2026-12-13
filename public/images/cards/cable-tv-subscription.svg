@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" fill="none">
+  <defs>
+    <linearGradient id="bg_cable-tv-subscription" x1="0" y1="0" x2="800" y2="500" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0c4a6e"/>
+      <stop offset="100%" stop-color="#0369a1"/>
+    </linearGradient>
+    <linearGradient id="glass_cable-tv-subscription" x1="30" y1="30" x2="770" y2="470" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.22"/>
+      <stop offset="50%" stop-color="#ffffff" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.14"/>
+    </linearGradient>
+    <linearGradient id="sheen_cable-tv-subscription" x1="0" y1="0" x2="500" y2="500" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.30"/>
+      <stop offset="45%" stop-color="#ffffff" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="800" height="500" fill="url(#bg_cable-tv-subscription)"/>
+  <circle cx="710" cy="80" r="190" fill="#38bdf8" fill-opacity="0.18"/>
+  <circle cx="90" cy="450" r="170" fill="#ffffff" fill-opacity="0.08"/>
+
+  <rect x="28" y="28" width="744" height="444" rx="28" fill="url(#glass_cable-tv-subscription)" stroke="#ffffff" stroke-opacity="0.36" stroke-width="1.5"/>
+  <path d="M28 56 C28 40 40 28 56 28 H490 L260 472 H56 C40 472 28 460 28 444 V56 Z" fill="url(#sheen_cable-tv-subscription)"/>
+
+  <rect x="56" y="56" width="273.5" height="34" rx="17" fill="#e0f2fe"/>
+  <text x="72" y="78" font-family="Inter, system-ui, sans-serif" font-size="13" font-weight="800" letter-spacing="0.8" fill="#075985">DSTV · GOTV · STARTIMES</text>
+
+  <rect x="578" y="56" width="164" height="34" rx="17" fill="rgba(255,255,255,0.14)" stroke="rgba(255,255,255,0.3)" stroke-width="1"/>
+  <text x="660" y="78" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="700" fill="#ffffff">INSTANT VTU</text>
+
+  <text x="56" y="174" font-family="Inter, system-ui, sans-serif" font-size="38" font-weight="800" fill="#ffffff" letter-spacing="-0.8">Cable TV</text>
+  <text x="56" y="222" font-family="Inter, system-ui, sans-serif" font-size="36" font-weight="800" fill="#38bdf8" letter-spacing="-0.6">Subscription</text>
+
+  <text x="56" y="272" font-family="Inter, system-ui, sans-serif" font-size="19" font-weight="500" fill="rgba(255,255,255,0.88)">Instant Bouquet Renewal with IUC Check</text>
+
+  <rect x="56" y="300" width="256.5" height="38" rx="12" fill="rgba(0,0,0,0.28)" stroke="#38bdf8" stroke-opacity="0.5" stroke-width="1"/>
+  <text x="74" y="325" font-family="Inter, system-ui, sans-serif" font-size="15" font-weight="700" fill="#38bdf8">Live Smartcard Lookup</text>
+
+  
+  <g transform="translate(612, 162)">
+    <circle cx="72" cy="72" r="70" fill="rgba(255,255,255,0.10)" stroke="#38bdf8" stroke-opacity="0.7" stroke-width="2.5"/>
+    <circle cx="72" cy="72" r="56" fill="rgba(255,255,255,0.08)" stroke="#ffffff" stroke-opacity="0.35" stroke-width="1.5" stroke-dasharray="6 4"/>
+    <text x="72" y="79" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="26" font-weight="900" letter-spacing="1" fill="#ffffff">TV</text>
+  </g>
+  
+  
+  <g transform="translate(56, 368)">
+    <rect x="0" y="0" width="90" height="36" rx="10" fill="#0284c7"/>
+    <text x="45" y="23" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="14" font-weight="800" fill="#ffffff">DStv</text>
+    <rect x="102" y="0" width="90" height="36" rx="10" fill="#16a34a"/>
+    <text x="147" y="23" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="14" font-weight="800" fill="#ffffff">GOtv</text>
+    <rect x="204" y="0" width="116" height="36" rx="10" fill="#ea580c"/>
+    <text x="262" y="23" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="14" font-weight="800" fill="#ffffff">StarTimes</text>
+  </g>
+
+  <line x1="56" y1="426" x2="744" y2="426" stroke="#ffffff" stroke-opacity="0.16"/>
+  <text x="56" y="452" font-family="Inter, system-ui, sans-serif" font-size="13" font-weight="600" fill="rgba(255,255,255,0.72)">EmbassyHub · Verified Digital Services &amp; API</text>
+  <text x="744" y="452" text-anchor="end" font-family="Inter, system-ui, sans-serif" font-size="13" font-weight="700" fill="#38bdf8">₦ Naira Wallet</text>
+</svg>
