@@ -22,9 +22,14 @@ export function registerWebhookDispatchHook(handler: HookHandler) {
 }
 
 export async function emitWebhookEvent(input: WebhookEventDispatchInput) {
-  if (!input.apiClientId || !registeredHook) return;
+  if (!input.apiClientId) return;
   try {
-    await registeredHook(input);
+    if (!registeredHook) {
+      await import("./webhooks");
+    }
+    if (registeredHook) {
+      await registeredHook(input);
+    }
   } catch (err) {
     console.error("[WebhookHook] Dispatch failed:", err);
   }

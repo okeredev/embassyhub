@@ -1,5 +1,6 @@
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/env";
+import { emitWebhookEvent } from "@/lib/api-v1/webhooks-hook";
 import {
   DEFAULT_PAYSTACK_CONFIG,
   verifyPaystackTransaction,
@@ -199,6 +200,27 @@ export async function settlePaystackFunding(reference: string) {
     message: `Your wallet was credited with ₦${(fundingReq.amount_kobo / 100).toLocaleString("en-NG")} via Paystack.`,
     status: "sent",
   });
+
+  if (!credit.already_processed) {
+    const { data: apiClient } = await admin
+      .from("api_clients")
+      .select("id")
+      .eq("user_id", fundingReq.user_id)
+      .maybeSingle();
+
+    if (apiClient) {
+      await emitWebhookEvent({
+        apiClientId: apiClient.id,
+        eventType: "wallet.credited",
+        payload: {
+          reference,
+          amount_kobo: fundingReq.amount_kobo,
+          balance_after_kobo: credit.balance_after_kobo,
+          method: "paystack",
+        },
+      });
+    }
+  }
 
   return {
     alreadySettled: credit.already_processed,
